@@ -40,6 +40,7 @@ The near-term roadmap covers M0–M2. M3–M5 depend on research outcomes and ar
 
 OPTIC separates the cognitive runtime from provider integrations and from the independent research-monitoring utility. The core coordinates work through explicit interfaces; memory has three distinct operational states. The research monitor is deliberately outside the cognitive execution path.
 
+```mermaid
 flowchart TB
     U["Human / External Interfaces"]
 
@@ -86,6 +87,7 @@ flowchart TB
 
     ARXIV --> RA
     RA -->|"Issue notifications only"| U
+```
 
 The diagram describes the intended system boundaries, not a claim that every component is implemented. The research monitor has no connection to the runtime, model adapters, or memory store.
 
