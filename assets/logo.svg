@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">OPTIC — Cognitive Aperture</title>
+  <desc id="desc">A geometric optical aperture surrounding a luminous cognitive core with three orbital elements representing wake, consolidation, and dreaming.</desc>
+
+  <defs>
+    <linearGradient id="lens" x1="85" y1="80" x2="420" y2="430" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#54D9E8"/>
+      <stop offset=".52" stop-color="#9B8BFF"/>
+      <stop offset="1" stop-color="#F2B866"/>
+    </linearGradient>
+    <radialGradient id="core">
+      <stop stop-color="#F5FCFF"/>
+      <stop offset=".25" stop-color="#54D9E8"/>
+      <stop offset=".7" stop-color="#736CEB"/>
+      <stop offset="1" stop-color="#252A59"/>
+    </radialGradient>
+    <linearGradient id="blade" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#263B5C"/>
+      <stop offset="1" stop-color="#111B32"/>
+    </linearGradient>
+    <filter id="glow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Outer optical boundary -->
+  <circle cx="256" cy="256" r="207" fill="none" stroke="#263650" stroke-width="2"/>
+  <circle cx="256" cy="256" r="193" fill="none" stroke="#405475" stroke-width="1" stroke-dasharray="2 12"/>
+
+  <!-- Precision aperture geometry -->
+  <g fill="none" stroke="url(#lens)" stroke-width="9" stroke-linejoin="round">
+    <path d="M256 65 L415 164 L415 348 L256 447 L97 348 L97 164 Z" opacity=".85"/>
+  </g>
+
+  <!-- Six interlocking aperture blades -->
+  <g fill="url(#blade)" stroke="#58708F" stroke-width="2">
+    <path d="M256 104 L344 153 L324 239 L256 256 L220 187 Z"/>
+    <path d="M344 153 L399 256 L344 359 L281 314 L324 239 Z"/>
+    <path d="M344 359 L256 408 L188 359 L188 273 L281 314 Z"/>
+    <path d="M188 359 L113 256 L168 153 L231 198 L188 273 Z"/>
+    <path d="M168 153 L256 104 L292 187 L231 198 Z"/>
+    <path d="M113 256 L188 273 L256 256 L281 314 L188 359 Z" opacity=".0"/>
+  </g>
+
+  <!-- Inner aperture ring -->
+  <circle cx="256" cy="256" r="89" fill="#10182B" stroke="#54D9E8" stroke-width="2.5"/>
+  <circle cx="256" cy="256" r="73" fill="none" stroke="#9B8BFF" stroke-width="1.5" opacity=".8"/>
+
+  <!-- Cognitive core -->
+  <circle cx="256" cy="256" r="48" fill="url(#core)" filter="url(#glow)"/>
+  <circle cx="256" cy="256" r="30" fill="none" stroke="#E8F9FF" stroke-width="1.5" opacity=".8"/>
+  <path d="M256 228 L276 256 L256 284 L236 256 Z" fill="none" stroke="#F5FCFF" stroke-width="2"/>
+  <circle cx="256" cy="256" r="7" fill="#FFFFFF"/>
+
+  <!-- Three orbital paths -->
+  <g fill="none" stroke-width="2.5">
+    <path d="M256 40 C377 40 472 135 472 256" stroke="#54D9E8" opacity=".65"/>
+    <path d="M472 256 C472 377 377 472 256 472" stroke="#9B8BFF" opacity=".65"/>
+    <path d="M256 472 C135 472 40 377 40 256" stroke="#F2B866" opacity=".65"/>
+  </g>
+
+  <!-- Three state nodes -->
+  <g stroke="#10182B" stroke-width="5">
+    <circle cx="256" cy="40" r="12" fill="#54D9E8"/>
+    <circle cx="472" cy="256" r="12" fill="#9B8BFF"/>
+    <circle cx="256" cy="472" r="12" fill="#F2B866"/>
+  </g>
+
+  <!-- Optical alignment marks -->
+  <g stroke="#7187A8" stroke-width="2" opacity=".8">
+    <path d="M256 13 V27 M256 485 V499"/>
+    <path d="M13 256 H27 M485 256 H499"/>
+  </g>
+</svg>

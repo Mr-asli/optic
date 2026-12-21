@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="200" viewBox="0 0 800 200" role="img" aria-labelledby="title desc">
+  <title id="title">OPTIC — Open Cognitive Architecture</title>
+  <desc id="desc">A dark navy banner with an optical aperture logo, OPTIC wordmark, and the tagline Building foundations for increasingly general cognition.</desc>
+
+  <defs>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#54D9E8"/>
+      <stop offset=".55" stop-color="#9B8BFF"/>
+      <stop offset="1" stop-color="#F2B866"/>
+    </linearGradient>
+    <radialGradient id="backgroundGlow">
+      <stop stop-color="#233B61"/>
+      <stop offset="1" stop-color="#10182B"/>
+    </radialGradient>
+    <radialGradient id="core">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset=".35" stop-color="#54D9E8"/>
+      <stop offset="1" stop-color="#6965CE"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="200" rx="14" fill="#10182B"/>
+  <ellipse cx="300" cy="95" rx="350" ry="170" fill="url(#backgroundGlow)" opacity=".8"/>
+
+  <!-- Subtle technical grid -->
+  <g stroke="#344867" stroke-width=".7" opacity=".28">
+    <path d="M0 40 H800 M0 80 H800 M0 120 H800 M0 160 H800"/>
+    <path d="M40 0 V200 M80 0 V200 M120 0 V200 M160 0 V200 M200 0 V200 M240 0 V200 M280 0 V200 M320 0 V200 M360 0 V200 M400 0 V200 M440 0 V200 M480 0 V200 M520 0 V200 M560 0 V200 M600 0 V200 M640 0 V200 M680 0 V200 M720 0 V200 M760 0 V200"/>
+  </g>
+
+  <!-- Aperture mark -->
+  <g transform="translate(34 24) scale(.29)">
+    <circle cx="256" cy="256" r="207" fill="none" stroke="#405475" stroke-width="3"/>
+    <path d="M256 65 L415 164 L415 348 L256 447 L97 348 L97 164 Z"
+          fill="none" stroke="url(#accent)" stroke-width="12"/>
+    <g fill="#1A2A44" stroke="#536B8C" stroke-width="4">
+      <path d="M256 104 L344 153 L324 239 L256 256 L220 187 Z"/>
+      <path d="M344 153 L399 256 L344 359 L281 314 L324 239 Z"/>
+      <path d="M344 359 L256 408 L188 359 L188 273 L281 314 Z"/>
+      <path d="M188 359 L113 256 L168 153 L231 198 L188 273 Z"/>
+      <path d="M168 153 L256 104 L292 187 L231 198 Z"/>
+    </g>
+    <circle cx="256" cy="256" r="89" fill="#10182B" stroke="#54D9E8" stroke-width="8"/>
+    <circle cx="256" cy="256" r="48" fill="url(#core)"/>
+    <path d="M256 228 L276 256 L256 284 L236 256 Z"
+          fill="none" stroke="#FFFFFF" stroke-width="7"/>
+    <circle cx="256" cy="40" r="12" fill="#54D9E8"/>
+    <circle cx="472" cy="256" r="12" fill="#9B8BFF"/>
+    <circle cx="256" cy="472" r="12" fill="#F2B866"/>
+  </g>
+
+  <!-- Wordmark -->
+  <text x="215" y="100"
+        fill="#F1F5FF"
+        font-family="Inter, Arial, sans-serif"
+        font-size="63"
+        font-weight="750"
+        letter-spacing="15">OPTIC</text>
+
+  <!-- Divider -->
+  <path d="M217 119 H750" stroke="url(#accent)" stroke-width="2" opacity=".85"/>
+
+  <text x="219" y="151"
+        fill="#C1CEE4"
+        font-family="Inter, Arial, sans-serif"
+        font-size="16"
+        letter-spacing="1.1">BUILDING FOUNDATIONS FOR</text>
+
+  <text x="219" y="175"
+        fill="#C1CEE4"
+        font-family="Inter, Arial, sans-serif"
+        font-size="16"
+        letter-spacing="1.1">INCREASINGLY GENERAL COGNITION.</text>
+
+  <!-- Decorative state indicators -->
+  <g>
+    <circle cx="744" cy="35" r="4" fill="#54D9E8"/>
+    <circle cx="759" cy="35" r="4" fill="#9B8BFF"/>
+    <circle cx="774" cy="35" r="4" fill="#F2B866"/>
+  </g>
+</svg>

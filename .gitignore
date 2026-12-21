@@ -1,0 +1,174 @@
+# ============================================================
+# OPTIC — Python-focused Git ignore configuration
+# ============================================================
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials/
+private/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+.python-version.local
+
+# Python packaging
+build/
+dist/
+wheels/
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+share/python-wheels/
+
+# Testing and coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+nosetests.xml
+test-results/
+junit.xml
+
+# Type checking and lint caches
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+.ruff_cache/
+.pytype/
+.pyright/
+.bandit
+.safety/
+
+# Documentation builds
+docs/_build/
+site/
+
+# Jupyter
+.ipynb_checkpoints/
+*.nbconvert.ipynb
+
+# IDEs and editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.project
+.classpath
+.settings/
+*.code-workspace
+
+# Operating systems
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.Trashes/
+
+# Logs and runtime output
+*.log
+logs/
+log/
+*.pid
+*.seed
+*.out
+*.err
+*.stackdump
+
+# Temporary files
+tmp/
+temp/
+.tmp/
+.cache/
+*.tmp
+*.bak
+*.orig
+*.rej
+
+# Model weights and checkpoints
+*.safetensors
+*.ckpt
+*.checkpoint
+*.pt
+*.pth
+*.onnx
+*.gguf
+*.ggml
+*.h5
+*.hdf5
+*.pb
+*.tflite
+*.model
+*.weights
+*.bin
+models/
+model_weights/
+checkpoints/
+weights/
+artifacts/models/
+
+# Machine learning caches
+.cache/huggingface/
+.cache/torch/
+.cache/transformers/
+.cache/datasets/
+wandb/
+mlruns/
+lightning_logs/
+tensorboard/
+runs/
+
+# Local databases and storage
+*.sqlite
+*.sqlite3
+*.db
+data/local/
+storage/local/
+
+# Build and distribution artifacts
+*.tar.gz
+*.zip
+*.whl
+
+# Profiling and benchmark output
+*.prof
+*.pstats
+.prof/
+benchmark-results/
+
+# Local configuration
+optic.local.yaml
+optic.local.yml
+config.local.json
+config.local.yaml
+
+# Generated reports
+reports/generated/
+results/generated/
+
+# Preserve repository configuration
+!.github/
+!.editorconfig
+!.env.example
