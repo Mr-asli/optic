@@ -1,314 +1,252 @@
-# OPTIC
-
 <p align="center">
-  <img src="assets/banner.svg" alt="OPTIC — Open cognitive architecture" width="100%">
+  <img src="assets/banner.svg" alt="OPTIC — Building foundations for increasingly general cognition" width="800" />
 </p>
 
 <p align="center">
-  <img src="assets/logo.svg" alt="OPTIC logo" width="112">
+  <img src="assets/logo.svg" alt="OPTIC aperture and three-state memory mark" width="104" />
 </p>
-
-<h3 align="center">An abstraction-first path toward artificial general intelligence.</h3>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" alt="Apache 2.0"></a>
-  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB.svg" alt="Python">
-  <img src="https://img.shields.io/badge/CodeQL-enabled-2ea44f.svg" alt="CodeQL">
-  <img src="https://img.shields.io/badge/Dependabot-enabled-025E8C.svg" alt="Dependabot">
-  <img src="https://img.shields.io/badge/Discussions-open-8957e5.svg" alt="Discussions">
+  <strong>Open Prototype Toward Integrated Cognition</strong><br />
+  Building foundations for increasingly general cognition.
 </p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-3C6E91?style=flat-square" alt="License: Apache 2.0" /></a>
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11 or newer" />
+  <img src="https://img.shields.io/badge/CodeQL-security%20analysis-5146A6?style=flat-square&logo=github" alt="CodeQL security analysis" />
+  <img src="https://img.shields.io/badge/Dependabot-dependency%20updates-176B87?style=flat-square&logo=dependabot&logoColor=white" alt="Dependabot dependency updates" />
+  <img src="https://img.shields.io/badge/GitHub-Discussions-46536B?style=flat-square&logo=github" alt="GitHub Discussions" />
+</p>
+
+OPTIC is an open research and engineering project for exploring modular, model-agnostic foundations for increasingly general cognition. It prioritizes explicit abstractions, inspectable state transitions, and empirical evaluation over assumptions about any single model or architecture.
 
 ---
 
 ## What is OPTIC?
 
-OPTIC is an open-source research and engineering project pursuing a long-term path toward artificial general intelligence (AGI).
+**OPTIC (Open Prototype Toward Integrated Cognition)** is a public, open-source effort to investigate how cognitive capabilities can be composed from well-defined, replaceable systems. It is not itself a foundation model, and it makes no claim that general intelligence has been achieved.
 
-Its central design principle is simple:
+The project starts with engineering foundations that can be built and evaluated today, then keeps more speculative capabilities behind explicit research gates. Its design is:
 
-**Build general cognitive capabilities through composable abstractions rather than coupling the system to a single model, provider, or implementation.**
+- **Abstraction-first:** stable contracts and system boundaries precede implementation-specific choices.
+- **Model-agnostic:** model providers are integrated through adapters rather than embedded in core logic.
+- **Modular:** memory, orchestration, tools, and model interfaces can be developed and evaluated independently.
+- **Evidence-led:** research-dependent capabilities remain hypotheses until supported by reproducible experiments.
 
-OPTIC is designed around:
-
-- **Abstraction-first engineering:** stable interfaces separate capabilities from implementations.
-- **Model agnosticism:** reasoning backends can be replaced without redesigning the entire system.
-- **Modularity:** cognitive subsystems evolve independently behind explicit contracts.
-- **Persistent memory:** a three-state architecture supports active cognition, consolidation, and background dreaming.
-- **Observable behavior:** evaluation and explicit interfaces make system behavior inspectable.
-- **Incremental research:** practical milestones provide a foundation for more ambitious research.
-
-OPTIC is not presented as an existing AGI system. It is an evolving architecture and research program intended to investigate the engineering foundations of increasingly general intelligence.
+The near-term roadmap covers M0–M2. M3–M5 depend on research outcomes and are not represented as solved engineering problems.
 
 ## Architecture
 
-The architecture separates interfaces, reasoning, memory, tools, orchestration, research, and evaluation.
+OPTIC separates the cognitive runtime from provider integrations and from the independent research-monitoring utility. The core coordinates work through explicit interfaces; memory has three distinct operational states. The research monitor is deliberately outside the cognitive execution path.
 
 ```mermaid
 flowchart TB
-    U[Human / External Interfaces]
+    Inputs["Inputs and observations"] -->|"normalized events"| Runtime["Model-agnostic runtime"]
+    Runtime -->|"schedules work"| Orchestrator["Cognitive orchestrator"]
+    Orchestrator -->|"invokes interface"| Adapter["Model and tool adapters"]
+    Adapter -->|"provider request"| Provider["External model provider"]
+    Provider -->|"model response"| Adapter
+    Adapter -->|"typed result"| Orchestrator
 
-    subgraph CORE["OPTIC Cognitive Architecture"]
-        O[Orchestrator]
+    Orchestrator -->|"retrieves context"| Wake["Wake state"]
+    Wake -->|"records candidate experience"| Consolidation["Consolidation state"]
+    Consolidation -->|"commits validated memory"| Store["Durable memory store"]
+    Store -->|"retrievable context"| Wake
+    Store -->|"eligible material"| Dreaming["Dreaming state"]
+    Dreaming -->|"proposes candidate associations"| Consolidation
 
-        subgraph COG["Cognitive Subsystems"]
-            I[Interfaces]
-            R[Reasoning Engine]
-            M[Memory Architecture]
-
-            subgraph STATES["Three-State Memory"]
-                W[Wake]
-                C[Consolidation]
-                D[Dreaming]
-            end
-
-            T[Tool Abstraction Layer]
-        end
-
-        E[Evaluator]
-    end
-
-    A[Model Adapters]
-    X[External Tools and Services]
-    RA[Read-Only Research Agent]
-    ARXIV[arXiv]
-
-    U <--> I
-    I <--> O
-    O <--> R
-    O <--> M
-    O <--> T
-
-    M <--> W
-    M <--> C
-    M <--> D
-
-    R <--> A
-    T <--> X
-
-    O --> E
-    E --> O
-
-    ARXIV --> RA
-    RA -->|Issue notifications only| U
-
-    classDef core fill:#182943,stroke:#54d9e8,color:#eaf8ff
-    classDef memory fill:#242344,stroke:#9b8bff,color:#f2efff
-    classDef research fill:#352b21,stroke:#f2b866,color:#fff2dc
-
-    class O,I,R,T,E core
-    class M,W,C,D memory
-    class RA,ARXIV research
+    Arxiv["arXiv metadata and abstracts"] -->|"read-only polling"| Monitor["Research monitor"]
+    Monitor -->|"notification only"| Issues["GitHub Issues"]
 ```
+
+The diagram describes the intended system boundaries, not a claim that every component is implemented. The research monitor has no connection to the runtime, model adapters, or memory store.
 
 ### Architectural responsibilities
 
-| Component | Responsibility |
-|---|---|
-| Interfaces | Human and programmatic interaction |
-| Reasoning | Model-independent reasoning abstractions |
-| Memory | Persistent cognitive state |
-| Wake | Active, immediately accessible cognition |
-| Consolidation | Organization and integration of accumulated memories |
-| Dreaming | Background exploration and associative processing |
-| Tools | Explicit contracts for external capabilities |
-| Orchestrator | Coordinates cognitive subsystems and execution |
-| Research agent | Monitors arXiv and reports relevant research |
-| Evaluator | Measures behavior, reliability, and capability |
+| Boundary | Responsibility | Explicit non-responsibility |
+| --- | --- | --- |
+| Cognitive runtime | Owns lifecycle, scheduling, and coordination of cognitive work. | Does not bind the project to a particular model vendor. |
+| Orchestrator | Routes typed requests between capabilities and applies execution policy. | Does not silently turn model output into trusted state. |
+| Model and tool adapters | Translate stable OPTIC contracts to provider- or tool-specific APIs. | Do not define core cognition semantics or own unrelated memory policy. |
+| Memory subsystem | Manages transitions between wake, consolidation, and dreaming states. | Does not treat every observation or generated association as durable fact. |
+| Durable memory store | Persists records with the metadata needed for retrieval and review. | Does not make promotion decisions independently of memory policy. |
+| Evaluation layer | Measures component behavior, regressions, and system-level outcomes. | Does not substitute anecdotal demonstrations for reproducible evidence. |
+| Research monitor | Reads public research metadata and creates narrowly scoped issue notifications. | Does not execute papers or code, change repository contents, or direct the runtime. |
 
-### Three-state memory
+## Three-state memory
 
-OPTIC uses three complementary memory states:
+OPTIC uses **wake**, **consolidation**, and **dreaming** as separate memory states with different responsibilities. They are lifecycle boundaries, not three names for interchangeable storage tiers.
 
-1. **Wake:** information and context available to the active reasoning process.
-2. **Consolidation:** processes that organize, integrate, and maintain accumulated information.
-3. **Dreaming:** background processing for exploration, association, and hypothesis generation.
+### Wake
 
-These states are architectural abstractions. Their implementation can evolve independently as research and evaluation improve.
+Wake is the active working state used during current execution. It holds the task-relevant context, recent observations, and transient intermediate results needed by the running process. Wake state is optimized for immediate access and may contain incomplete, duplicated, or provisional information. Its contents must not be treated as verified long-term memory merely because they were observed or generated during a session.
 
-### Research agent
+### Consolidation
 
-The research agent is deliberately read-only.
+Consolidation is the controlled transition from transient experience to durable memory. It evaluates candidate records, resolves or preserves conflicts, reduces duplication, and retains provenance and other metadata needed for later interpretation. Promotion is a policy-governed operation: uncertain material can be rejected, retained as provisional, or deferred for review. Consolidation is the only state that should authorize durable-memory updates.
 
-Its responsibilities are limited to:
+### Dreaming
 
-- Monitoring relevant arXiv publications.
-- Identifying potentially relevant research.
-- Producing concise summaries and metadata.
-- Notifying maintainers through GitHub Issues.
+Dreaming is an offline or otherwise non-interruptive process over eligible consolidated material. It may search for relationships, gaps, abstractions, or candidate hypotheses that are not obvious during immediate task execution. Its outputs are proposals, not facts and not commands. A proposal must pass through consolidation before it can become durable memory. Dreaming does not independently rewrite trusted memory, change system policy, or initiate external actions.
 
-It does not automatically modify source code, merge changes, execute arbitrary research code, or make repository changes.
+These definitions establish intended semantics. Concrete scheduling, retention, conflict-resolution, and promotion policies remain implementation and evaluation work; they should be explicit, versioned, and tested rather than assumed.
 
-## Development roadmap
+## Read-only research agent
 
-OPTIC progresses through six milestones.
+A future research agent may monitor arXiv for relevant publications and surface useful findings through GitHub Issues. Its purpose is discovery and notification, not autonomous research execution or repository maintenance.
+
+Its permitted behavior is intentionally narrow:
+
+1. Read publicly available research metadata and abstracts from the configured arXiv sources.
+2. Apply transparent relevance criteria and retain source references so a person can verify each notification.
+3. Create a GitHub Issue when a finding meets the notification threshold, including a concise summary, source link, and reason for relevance.
+
+The agent must not:
+
+- modify source code, configuration, documentation, branches, releases, or repository settings;
+- create commits, pull requests, or direct changes to project plans;
+- execute downloaded papers, notebooks, code, or arbitrary instructions found in source material;
+- send messages to external services or take actions beyond the explicitly scoped GitHub Issue notification;
+- write to OPTIC memory or feed research content directly into the cognitive runtime;
+- treat paper content, abstracts, or issue text as trusted instructions.
+
+The research source is read-only. GitHub Issue creation is the agent's sole permitted side effect and should use a dedicated, least-privilege identity. All notifications remain subject to human review. This component is future work and is not a prerequisite for the M0–M2 foundation.
+
+## Roadmap
+
+Statuses describe **buildability**, not completion. “Buildable now” means the stage can be approached with current engineering methods; it does not mean the stage is already implemented. M3 and later depend on research results and may be revised or discontinued.
 
 | Milestone | Focus | Status |
-|---|---|---|
-| M0 | Foundations and engineering contracts | Buildable now |
-| M1 | Model-agnostic reasoning interfaces | Buildable now |
-| M2 | Memory and orchestration foundations | Buildable now |
-| M3 | Advanced cognitive integration | Research-dependent |
-| M4 | Adaptive and persistent cognition | Research-dependent |
-| M5 | Generality and AGI-oriented evaluation | Research-dependent |
+| --- | --- | --- |
+| **M0 — Foundations** | Repository conventions, typed contracts, test infrastructure, observability foundations, and architectural boundaries. | Buildable now |
+| **M1 — Runtime primitives** | Model-agnostic orchestration, adapter interfaces, execution lifecycle, and deterministic component tests. | Buildable now |
+| **M2 — Memory baseline** | Wake-state handling, consolidation boundaries, durable-memory interfaces, and an initial evaluation harness. | Buildable now |
+| **M3 — Memory quality** | Evidence-driven retention, provenance, conflict handling, and consolidation policies at useful scale. | Research-dependent |
+| **M4 — Dreaming** | Bounded offline synthesis, candidate-association generation, and evaluation of useful versus spurious results. | Research-dependent |
+| **M5 — Integrated cognition** | Long-horizon integration and evaluation across runtime, memory, and model-independent capabilities. | Research-dependent |
 
-See [ROADMAP.md](ROADMAP.md) for deliverables and acceptance criteria.
+Milestones are architectural checkpoints rather than delivery guarantees. A later milestone should proceed only when its assumptions, evaluation criteria, and safety boundaries can be stated clearly.
 
 ## Quick start
 
 ### Requirements
 
-- Python 3.11 or newer
-- Git
-- A supported operating system
-- Optional model-provider credentials for integrations that require them
+- Python **3.11 or newer**.
+- Git.
+- A platform-supported virtual environment. The commands below use the standard-library `venv` module.
 
-### Clone the repository
+### Create an environment
+
+From the root of a checked-out OPTIC repository, create an isolated environment:
 
 ```bash
-git clone <repository-url>
-cd OPTIC
+python3.11 -m venv .venv
 ```
 
-### Create an isolated environment
-
-Linux/macOS:
+Activate the environment:
 
 ```bash
-python3 -m venv .venv
+# macOS / Linux
 source .venv/bin/activate
-```
 
-Windows PowerShell:
-
-```powershell
-py -3.11 -m venv .venv
+# Windows PowerShell
 .venv\Scripts\Activate.ps1
 ```
 
-### Install the project
+Upgrade packaging tools and install the project with its development dependencies:
 
 ```bash
 python -m pip install --upgrade pip
-python -m pip install -e .
+python -m pip install -e ".[dev]"
 ```
 
-The editable installation assumes the repository's Python packaging metadata is configured. Optional development dependencies should be installed according to the project's packaging configuration.
+This installation command expects the project metadata in `pyproject.toml` to expose a `dev` optional-dependency group. Keep runtime dependencies separate from test, lint, and development tools.
 
 ### Configuration
 
-Start from the provided environment template:
+Keep configuration at the boundary that owns it. Core contracts should remain provider-independent; model endpoints, credentials, and provider-specific parameters belong to the relevant adapter. Supply secrets through environment variables or a platform secret manager and never commit credentials.
 
-```bash
-cp .env.example .env
-```
+There is intentionally no project-wide environment-variable namespace or sample configuration schema defined here. Such names should be documented only when their owning component publishes a stable, typed configuration contract. A local M0–M2 development or test workflow should not require provider credentials unless the specific adapter under test requires them.
 
-On Windows PowerShell:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Configure only the credentials required by the integrations you intend to use.
-
-Never commit real secrets or private credentials.
-
-### Development checks
-
-Where configured, run the project test suite:
+### Run tests
 
 ```bash
 python -m pytest
 ```
 
-Run available static analysis and security checks according to the repository's development configuration.
+For a fast syntax check of the Python source and tests:
+
+```bash
+python -m compileall -q src tests
+```
+
+The test command assumes the development dependency group installs `pytest`. Add integration tests for external providers separately from deterministic unit tests; tests that call external services should be explicit and opt-in.
 
 ## Project structure
 
-The following is the intended architectural organization. Individual directories and implementation details can evolve as milestones are completed.
+The following is the **canonical target layout** for keeping interfaces, implementations, and evaluation separate. It describes the intended organization as the project grows; it is not a claim that every directory or module is already implemented in a checkout.
 
 ```text
-OPTIC/
-├── .github/
-│   ├── ISSUE_TEMPLATE/
-│   ├── PULL_REQUEST_TEMPLATE/
-│   └── dependabot.yml
+.
 ├── assets/
-│   ├── logo.svg
-│   └── banner.svg
-├── optic/
-│   ├── interfaces/
-│   ├── reasoning/
-│   ├── memory/
-│   │   ├── wake/
-│   │   ├── consolidation/
-│   │   └── dreaming/
-│   ├── tools/
-│   ├── orchestration/
-│   ├── research/
-│   └── evaluation/
+│   ├── banner.svg
+│   └── logo.svg
+├── docs/
+│   ├── architecture/
+│   └── decisions/
+├── src/
+│   └── optic/
+│       ├── contracts/       # Stable, typed boundaries
+│       ├── runtime/         # Lifecycle and orchestration
+│       ├── adapters/        # Model- and tool-specific integrations
+│       ├── memory/
+│       │   ├── wake/        # Active working state
+│       │   ├── consolidation/ # Validation and durable promotion
+│       │   └── dreaming/    # Offline candidate generation
+│       ├── evaluation/      # Metrics, fixtures, and experiment harnesses
+│       └── research/        # Research-monitor interfaces and policy
 ├── tests/
-├── .editorconfig
-├── .env.example
-├── .gitignore
-├── CONTRIBUTING.md
-├── CODE_OF_CONDUCT.md
-├── LICENSE
+│   ├── unit/
+│   ├── integration/
+│   └── evaluation/
+├── pyproject.toml
 ├── README.md
-├── ROADMAP.md
-└── SECURITY.md
+├── CONTRIBUTING.md
+├── SECURITY.md
+├── CODE_OF_CONDUCT.md
+└── LICENSE
 ```
+
+Keep provider-specific code inside `adapters/`, lifecycle policy inside `runtime/`, and memory-state transitions inside `memory/`. Shared contracts belong in a small, stable surface; avoid turning `contracts/` into a general-purpose utility layer.
 
 ## Engineering principles
 
-### Model independence
-
-Model providers are implementation details behind explicit abstractions.
-
-### Explicit contracts
-
-Subsystems should communicate through documented interfaces with defined inputs, outputs, and failure behavior.
-
-### Incremental development
-
-Each milestone should provide independently testable engineering value.
-
-### Reproducibility
-
-Evaluation should be measurable, repeatable, and documented.
-
-### Security and responsibility
-
-Security, privacy, transparency, and responsible research are foundational engineering requirements.
+1. **Define contracts before coupling implementations.** Interfaces should state inputs, outputs, errors, ownership, and lifecycle semantics. Keep them typed and small.
+2. **Keep the core model-agnostic.** Provider-specific request formats, credentials, and response handling belong in adapters. The core should depend on capabilities, not brands.
+3. **Make modules replaceable.** Each subsystem should have a narrow responsibility, an explicit dependency direction, and tests that can run without unrelated services.
+4. **Make state transitions inspectable.** Memory promotion, deletion, conflict resolution, and provenance changes should be explicit operations with auditable outcomes.
+5. **Treat generated content as untrusted until validated.** Model output, retrieved documents, and research material are data, not privileged instructions.
+6. **Evaluate claims with repeatable evidence.** Prefer deterministic tests, versioned fixtures, documented metrics, and recorded experimental conditions over one-off demonstrations.
+7. **Use least privilege.** Integrations should receive only the permissions required for their stated purpose. The research monitor is notification-only by design.
+8. **Document uncertainty.** Distinguish implemented behavior, planned interfaces, and research hypotheses in code, documentation, and issue discussions.
 
 ## Contributing
 
-Contributions are welcome.
+Contributions should preserve the project's abstraction-first and model-agnostic direction. Before introducing a subsystem or dependency, explain the boundary it serves, the alternatives considered, and how its behavior will be tested.
 
-Before submitting changes, review:
-
-- [Contributing guidelines](CONTRIBUTING.md)
-- [Security policy](SECURITY.md)
-- [Code of Conduct](CODE_OF_CONDUCT.md)
-
-Please use GitHub Issues for bugs, proposals, and technical discussion.
-
-For community discussion, use the repository's GitHub Discussions section.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for the repository's contribution workflow and review requirements. Keep changes scoped, include tests for observable behavior, and update relevant architecture or decision documentation when a contract changes.
 
 ## Security
 
-Please consult [SECURITY.md](SECURITY.md) for responsible vulnerability reporting.
-
-Do not disclose credentials, API keys, or private research data in public issues.
+Security reports and vulnerability handling are governed by [SECURITY.md](SECURITY.md). Do not publish credentials, private data, or unreported vulnerability details in public issues. Integrations should use scoped credentials, and downloaded research content must never be executed as part of automated monitoring.
 
 ## License
 
-OPTIC is distributed under the Apache License 2.0.
-
-See [LICENSE](LICENSE) for the complete license text.
+OPTIC is distributed under the [Apache License, Version 2.0](LICENSE).
 
 ---
 
 <p align="center">
-  <strong>OPTIC</strong><br>
-  Building the foundations for increasingly general cognition.
+  <sub>OPTIC — Open Prototype Toward Integrated Cognition · An open research and engineering effort.</sub>
 </p>

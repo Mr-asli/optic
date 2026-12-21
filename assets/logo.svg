@@ -1,78 +1,110 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
-  <title id="title">OPTIC — Cognitive Aperture</title>
-  <desc id="desc">A geometric optical aperture surrounding a luminous cognitive core with three orbital elements representing wake, consolidation, and dreaming.</desc>
-
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="optic-title optic-desc">
+  <title id="optic-title">OPTIC — integrated cognition mark</title>
+  <desc id="optic-desc">A precision optical aperture with a central cognitive lens, three balanced orbital memory-state markers, and calibrated cyan, violet, and amber details.</desc>
   <defs>
-    <linearGradient id="lens" x1="85" y1="80" x2="420" y2="430" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#54D9E8"/>
-      <stop offset=".52" stop-color="#9B8BFF"/>
-      <stop offset="1" stop-color="#F2B866"/>
+    <linearGradient id="field" x1="52" y1="24" x2="462" y2="488" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#121E34"/>
+      <stop offset=".52" stop-color="#0B1120"/>
+      <stop offset="1" stop-color="#111A2D"/>
     </linearGradient>
-    <radialGradient id="core">
-      <stop stop-color="#F5FCFF"/>
-      <stop offset=".25" stop-color="#54D9E8"/>
-      <stop offset=".7" stop-color="#736CEB"/>
-      <stop offset="1" stop-color="#252A59"/>
+    <linearGradient id="metal" x1="143" y1="145" x2="370" y2="371" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8BEAF0"/>
+      <stop offset=".48" stop-color="#54D9E8"/>
+      <stop offset="1" stop-color="#8E8CFF"/>
+    </linearGradient>
+    <linearGradient id="blade" x1="256" y1="143" x2="310" y2="256" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#54D9E8" stop-opacity=".29"/>
+      <stop offset="1" stop-color="#8E8CFF" stop-opacity=".045"/>
+    </linearGradient>
+    <linearGradient id="blade-alt" x1="256" y1="143" x2="204" y2="256" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8E8CFF" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#54D9E8" stop-opacity=".035"/>
+    </linearGradient>
+    <radialGradient id="lens" cx="0" cy="0" r="1" gradientTransform="matrix(50 48 -48 50 238 232)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#203B56"/>
+      <stop offset=".7" stop-color="#111D31"/>
+      <stop offset="1" stop-color="#0A1323"/>
     </radialGradient>
-    <linearGradient id="blade" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#263B5C"/>
-      <stop offset="1" stop-color="#111B32"/>
+    <linearGradient id="signal" x1="231" y1="246" x2="282" y2="266" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#54D9E8"/>
+      <stop offset="1" stop-color="#8E8CFF"/>
     </linearGradient>
-    <filter id="glow" x="-100%" y="-100%" width="300%" height="300%">
-      <feGaussianBlur stdDeviation="8" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
+    <radialGradient id="aura-cyan"><stop stop-color="#54D9E8" stop-opacity=".17"/><stop offset="1" stop-color="#54D9E8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="aura-violet"><stop stop-color="#8E8CFF" stop-opacity=".14"/><stop offset="1" stop-color="#8E8CFF" stop-opacity="0"/></radialGradient>
+    <radialGradient id="aura-amber"><stop stop-color="#F2B866" stop-opacity=".12"/><stop offset="1" stop-color="#F2B866" stop-opacity="0"/></radialGradient>
+    <filter id="bloom" x="-100%" y="-100%" width="300%" height="300%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="8"/></filter>
+    <filter id="pin-bloom" x="-100%" y="-100%" width="300%" height="300%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="3.5"/></filter>
   </defs>
 
-  <!-- Outer optical boundary -->
-  <circle cx="256" cy="256" r="207" fill="none" stroke="#263650" stroke-width="2"/>
-  <circle cx="256" cy="256" r="193" fill="none" stroke="#405475" stroke-width="1" stroke-dasharray="2 12"/>
+  <!-- Monolithic instrument field: quiet edge treatment, no external dependencies. -->
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="url(#field)"/>
+  <rect x="8.75" y="8.75" width="494.5" height="494.5" rx="111.25" fill="none" stroke="#354660" stroke-opacity=".62" stroke-width="1.5"/>
+  <path d="M44 128V92Q44 44 92 44H128M384 44H420Q468 44 468 92V128M468 384V420Q468 468 420 468H384M128 468H92Q44 468 44 420V384" fill="none" stroke="#52627C" stroke-opacity=".18" stroke-width="1.2"/>
 
-  <!-- Precision aperture geometry -->
-  <g fill="none" stroke="url(#lens)" stroke-width="9" stroke-linejoin="round">
-    <path d="M256 65 L415 164 L415 348 L256 447 L97 348 L97 164 Z" opacity=".85"/>
+  <!-- Three equal state fields, deliberately separated in hue and position. -->
+  <circle cx="256" cy="256" r="178" fill="url(#aura-cyan)"/>
+  <circle cx="118" cy="340" r="105" fill="url(#aura-violet)"/>
+  <circle cx="394" cy="340" r="105" fill="url(#aura-amber)"/>
+
+  <!-- Orbital construction. Three arcs share a common radius and stroke weight. -->
+  <circle cx="256" cy="256" r="176" fill="none" stroke="#34445F" stroke-width="1.7" stroke-dasharray="310 60 0 0" transform="rotate(-90 256 256)" opacity=".86"/>
+  <path d="M256 80A176 176 0 0 1 408.4 168M103.6 344A176 176 0 0 1 103.6 168M408.4 344A176 176 0 0 1 256 432" fill="none" stroke="#53637D" stroke-opacity=".22" stroke-width="1"/>
+  <circle cx="256" cy="256" r="151" fill="none" stroke="#283A55" stroke-width="1.2" stroke-dasharray="1 8" stroke-linecap="round"/>
+
+  <!-- Optical housing and its inner datum ring. -->
+  <circle cx="256" cy="256" r="126" fill="#0D1729" fill-opacity=".9" stroke="#40516D" stroke-width="1.8"/>
+  <circle cx="256" cy="256" r="116" fill="none" stroke="#293B56" stroke-width="1"/>
+  <circle cx="256" cy="256" r="108" fill="none" stroke="#53647E" stroke-opacity=".17" stroke-width=".8"/>
+
+  <!-- Eight precision iris leaves. Alternating fill creates depth without a noisy gradient. -->
+  <g stroke="url(#metal)" stroke-width="1.35" stroke-linejoin="round">
+    <path d="M256 145C283 153 305 173 318 198C292 203 270 221 256 247C260 213 260 177 256 145Z" fill="url(#blade)"/>
+    <path d="M256 145C283 153 305 173 318 198C292 203 270 221 256 247C260 213 260 177 256 145Z" fill="url(#blade-alt)" transform="rotate(45 256 256)"/>
+    <path d="M256 145C283 153 305 173 318 198C292 203 270 221 256 247C260 213 260 177 256 145Z" fill="url(#blade)" transform="rotate(90 256 256)"/>
+    <path d="M256 145C283 153 305 173 318 198C292 203 270 221 256 247C260 213 260 177 256 145Z" fill="url(#blade-alt)" transform="rotate(135 256 256)"/>
+    <path d="M256 145C283 153 305 173 318 198C292 203 270 221 256 247C260 213 260 177 256 145Z" fill="url(#blade)" transform="rotate(180 256 256)"/>
+    <path d="M256 145C283 153 305 173 318 198C292 203 270 221 256 247C260 213 260 177 256 145Z" fill="url(#blade-alt)" transform="rotate(225 256 256)"/>
+    <path d="M256 145C283 153 305 173 318 198C292 203 270 221 256 247C260 213 260 177 256 145Z" fill="url(#blade)" transform="rotate(270 256 256)"/>
+    <path d="M256 145C283 153 305 173 318 198C292 203 270 221 256 247C260 213 260 177 256 145Z" fill="url(#blade-alt)" transform="rotate(315 256 256)"/>
   </g>
 
-  <!-- Six interlocking aperture blades -->
-  <g fill="url(#blade)" stroke="#58708F" stroke-width="2">
-    <path d="M256 104 L344 153 L324 239 L256 256 L220 187 Z"/>
-    <path d="M344 153 L399 256 L344 359 L281 314 L324 239 Z"/>
-    <path d="M344 359 L256 408 L188 359 L188 273 L281 314 Z"/>
-    <path d="M188 359 L113 256 L168 153 L231 198 L188 273 Z"/>
-    <path d="M168 153 L256 104 L292 187 L231 198 Z"/>
-    <path d="M113 256 L188 273 L256 256 L281 314 L188 359 Z" opacity=".0"/>
+  <!-- Fine radial index marks are subordinate to the aperture silhouette. -->
+  <g stroke="#71819A" stroke-opacity=".5" stroke-width="1.2" stroke-linecap="round">
+    <path d="M256 122V130M256 382V390M122 256H130M382 256H390"/>
+    <path d="M161.3 161.3L167 167M345 345L350.7 350.7M350.7 161.3L345 167M167 345L161.3 350.7" stroke-opacity=".32"/>
   </g>
 
-  <!-- Inner aperture ring -->
-  <circle cx="256" cy="256" r="89" fill="#10182B" stroke="#54D9E8" stroke-width="2.5"/>
-  <circle cx="256" cy="256" r="73" fill="none" stroke="#9B8BFF" stroke-width="1.5" opacity=".8"/>
+  <!-- Cognitive core: nested lens, negative-space pupil, and a restrained signal aperture. -->
+  <circle cx="256" cy="256" r="47" fill="#07111F" fill-opacity=".92" stroke="#71839D" stroke-opacity=".65" stroke-width="1.4"/>
+  <circle cx="256" cy="256" r="39" fill="url(#lens)" stroke="#54D9E8" stroke-opacity=".72" stroke-width="1.25"/>
+  <circle cx="256" cy="256" r="31" fill="none" stroke="#8E8CFF" stroke-opacity=".5" stroke-width="1"/>
+  <path d="M231 256C243.4 242.2 268.6 242.2 281 256C268.6 269.8 243.4 269.8 231 256Z" fill="url(#signal)"/>
+  <path d="M243 256C249.8 249.2 262.2 249.2 269 256C262.2 262.8 249.8 262.8 243 256Z" fill="#0A1425"/>
+  <circle cx="256" cy="256" r="4.1" fill="#F2B866"/>
+  <circle cx="256" cy="256" r="10.5" fill="none" stroke="#54D9E8" stroke-opacity=".32" stroke-width=".9"/>
 
-  <!-- Cognitive core -->
-  <circle cx="256" cy="256" r="48" fill="url(#core)" filter="url(#glow)"/>
-  <circle cx="256" cy="256" r="30" fill="none" stroke="#E8F9FF" stroke-width="1.5" opacity=".8"/>
-  <path d="M256 228 L276 256 L256 284 L236 256 Z" fill="none" stroke="#F5FCFF" stroke-width="2"/>
-  <circle cx="256" cy="256" r="7" fill="#FFFFFF"/>
-
-  <!-- Three orbital paths -->
-  <g fill="none" stroke-width="2.5">
-    <path d="M256 40 C377 40 472 135 472 256" stroke="#54D9E8" opacity=".65"/>
-    <path d="M472 256 C472 377 377 472 256 472" stroke="#9B8BFF" opacity=".65"/>
-    <path d="M256 472 C135 472 40 377 40 256" stroke="#F2B866" opacity=".65"/>
+  <!-- Three orbital state markers. Their shared construction communicates equal status. -->
+  <g>
+    <circle cx="256" cy="80" r="24" fill="#54D9E8" opacity=".2" filter="url(#bloom)"/>
+    <circle cx="256" cy="80" r="15.5" fill="#0D1B2D" stroke="#54D9E8" stroke-width="2"/>
+    <circle cx="256" cy="80" r="5.2" fill="#54D9E8"/>
+    <circle cx="256" cy="80" r="2" fill="#E7FCFF"/>
+  </g>
+  <g>
+    <circle cx="104" cy="344" r="24" fill="#8E8CFF" opacity=".18" filter="url(#bloom)"/>
+    <circle cx="104" cy="344" r="15.5" fill="#11192F" stroke="#8E8CFF" stroke-width="2"/>
+    <circle cx="104" cy="344" r="5.2" fill="#8E8CFF"/>
+    <circle cx="104" cy="344" r="2" fill="#F0EFFF"/>
+  </g>
+  <g>
+    <circle cx="408" cy="344" r="24" fill="#F2B866" opacity=".16" filter="url(#bloom)"/>
+    <circle cx="408" cy="344" r="15.5" fill="#211D2A" stroke="#F2B866" stroke-width="2"/>
+    <circle cx="408" cy="344" r="5.2" fill="#F2B866"/>
+    <circle cx="408" cy="344" r="2" fill="#FFF3DF"/>
   </g>
 
-  <!-- Three state nodes -->
-  <g stroke="#10182B" stroke-width="5">
-    <circle cx="256" cy="40" r="12" fill="#54D9E8"/>
-    <circle cx="472" cy="256" r="12" fill="#9B8BFF"/>
-    <circle cx="256" cy="472" r="12" fill="#F2B866"/>
-  </g>
-
-  <!-- Optical alignment marks -->
-  <g stroke="#7187A8" stroke-width="2" opacity=".8">
-    <path d="M256 13 V27 M256 485 V499"/>
-    <path d="M13 256 H27 M485 256 H499"/>
+  <!-- Registration points: a final instrument-like detail, visible only at larger scale. -->
+  <g fill="none" stroke="#70819B" stroke-opacity=".48" stroke-width="1.3" stroke-linecap="round">
+    <path d="M256 25V34M251.5 29.5H260.5M47 256H56M51.5 251.5V260.5M456 256H465M460.5 251.5V260.5"/>
   </g>
 </svg>
