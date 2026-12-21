@@ -40,25 +40,52 @@ The near-term roadmap covers M0–M2. M3–M5 depend on research outcomes and ar
 
 OPTIC separates the cognitive runtime from provider integrations and from the independent research-monitoring utility. The core coordinates work through explicit interfaces; memory has three distinct operational states. The research monitor is deliberately outside the cognitive execution path.
 
-```mermaid
 flowchart TB
-    Inputs["Inputs and observations"] -->|"normalized events"| Runtime["Model-agnostic runtime"]
-    Runtime -->|"schedules work"| Orchestrator["Cognitive orchestrator"]
-    Orchestrator -->|"invokes interface"| Adapter["Model and tool adapters"]
-    Adapter -->|"provider request"| Provider["External model provider"]
-    Provider -->|"model response"| Adapter
-    Adapter -->|"typed result"| Orchestrator
+    U["Human / External Interfaces"]
 
-    Orchestrator -->|"retrieves context"| Wake["Wake state"]
-    Wake -->|"records candidate experience"| Consolidation["Consolidation state"]
-    Consolidation -->|"commits validated memory"| Store["Durable memory store"]
-    Store -->|"retrievable context"| Wake
-    Store -->|"eligible material"| Dreaming["Dreaming state"]
-    Dreaming -->|"proposes candidate associations"| Consolidation
+    subgraph CORE["OPTIC Cognitive Architecture"]
+        O["Orchestrator"]
 
-    Arxiv["arXiv metadata and abstracts"] -->|"read-only polling"| Monitor["Research monitor"]
-    Monitor -->|"notification only"| Issues["GitHub Issues"]
-```
+        subgraph COG["Cognitive Subsystems"]
+            I["Interfaces"]
+            R["Reasoning Engine"]
+            M["Memory Architecture"]
+
+            subgraph STATES["Three-State Memory"]
+                W["Wake"]
+                C["Consolidation"]
+                D["Dreaming"]
+            end
+
+            T["Tool Abstraction Layer"]
+        end
+
+        E["Evaluator"]
+    end
+
+    A["Model Adapters"]
+    X["External Tools and Services"]
+    RA["Read-Only Research Agent"]
+    ARXIV["arXiv"]
+
+    U <--> I
+    I <--> O
+    O <--> R
+    O <--> M
+    O <--> T
+
+    M <--> W
+    M <--> C
+    M <--> D
+
+    R <--> A
+    T <--> X
+
+    O --> E
+    E --> O
+
+    ARXIV --> RA
+    RA -->|"Issue notifications only"| U
 
 The diagram describes the intended system boundaries, not a claim that every component is implemented. The research monitor has no connection to the runtime, model adapters, or memory store.
 
