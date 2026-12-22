@@ -167,6 +167,7 @@ config.local.yaml
 # Generated reports
 reports/generated/
 results/generated/
+research-output/
 
 # Preserve repository configuration
 !.github/

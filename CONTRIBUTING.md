@@ -18,8 +18,8 @@ OPTIC is a Python project. Use a supported Python version specified by the proje
 A typical local workflow is:
 
 ```bash
-git clone https://github.com/<OWNER>/OPTIC.git
-cd OPTIC
+git clone https://github.com/Mr-asli/optic.git
+cd optic
 python -m venv .venv
 ```
 
@@ -47,9 +47,11 @@ If a check cannot be run, state why and identify what remains unverified.
 
 Changes involving the three memory states—wake, consolidation, and dreaming—must preserve their intended separation. Describe state transitions, ownership, persistence, and failure behavior, and add tests for relevant transitions. Do not silently merge responsibilities between states.
 
-### Research Agent Boundary
+### Research Monitor Boundary
 
-The research agent is a reporting-only component. It may scan sources and create GitHub Issues containing research signals. It must never modify repository code, configuration, documentation, branches, commits, or pull requests. Do not add credentials or permissions that enable those actions. Any proposed implementation change must be reviewed and made by a human contributor through the normal contribution workflow.
+The standalone Research Monitor is a local, read-only discovery utility. It may retrieve public research metadata and create local JSON/HTML reports for human review. It must not execute retrieved papers, notebooks, repositories, or code; access OPTIC runtime memory; or modify repository code, configuration, documentation, branches, commits, or pull requests.
+
+GitHub is not required for the monitor. If a narrowly scoped Issue publisher is introduced in the future, it must be optional and limited to creating research-signal Issues. Any proposed implementation change must be reviewed and made by a human contributor through the normal contribution workflow.
 
 ## Pull Request Process
 
@@ -62,7 +64,7 @@ The research agent is a reporting-only component. It may scan sources and create
 
 The repository uses **squash merging** and **linear history**. Maintainers merge accepted pull requests as a single squash commit; merge commits are not used. Do not force-push in a way that discards collaborators' work, and coordinate branch rewrites with reviewers.
 
-A pull request may be closed or asked to change if it is out of scope, lacks sufficient tests, introduces unnecessary coupling, or weakens the security or research-agent boundaries.
+A pull request may be closed or asked to change if it is out of scope, lacks tests, introduces unnecessary coupling, or weakens security or research-monitor boundaries.
 
 ## Commit and Review Expectations
 
