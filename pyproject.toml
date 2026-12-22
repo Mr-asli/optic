@@ -1,40 +1,67 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "optic-research-monitor"
-version = "0.1.0"
-description = "A standalone, model-agnostic research discovery dashboard for OPTIC."
+version = "0.4.0"
+description = "Model-agnostic cognitive foundations and independent research intelligence utilities for OPTIC."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
 authors = [{ name = "OPTIC contributors" }]
-keywords = ["research", "arxiv", "monitoring", "dashboard", "optic"]
+
+keywords = ["cognition", "AGI research", "memory architecture", "research monitoring", "model-agnostic"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Environment :: Console",
   "Intended Audience :: Science/Research",
-  "License :: OSI Approved :: Apache Software License",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
 ]
 dependencies = []
 
+
+[project.urls]
+Homepage = "https://github.com/Mr-asli/optic"
+Repository = "https://github.com/Mr-asli/optic"
+Issues = "https://github.com/Mr-asli/optic/issues"
+Changelog = "https://github.com/Mr-asli/optic/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "ruff>=0.9", "mypy>=1.13"]
+security = ["pip-audit>=2.7"]
 
 [project.scripts]
 optic-research = "optic_research_monitor.cli:main"
+optic-research-agent = "optic_research_agent.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.pytest.ini_options]
-addopts = "-q"
+addopts = "-ra"
 testpaths = ["tests"]
+pythonpath = ["src"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+no_implicit_optional = true
+check_untyped_defs = true
+
+[tool.setuptools.package-data]
+optic_core = ["py.typed"]

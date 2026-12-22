@@ -1,63 +1,55 @@
-# Research Monitor — Usage
+# Research Monitor Usage
 
-## Install
+## Requirements and installation
 
-From the repository root, use Python 3.11 or newer:
+Python 3.11+ is required. Runtime dependencies use the Python standard library.
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate       # macOS / Linux
-# .venv\\Scripts\\Activate.ps1 # Windows PowerShell
+source .venv/bin/activate
 python -m pip install -e ".[dev]"
 ```
 
-The runtime package uses only the Python standard library. `pytest` is installed only by the optional development extra.
-
-## Fetch a snapshot
+## Fetch and review
 
 ```bash
-optic-research fetch \
-  --query '(all:agent OR all:memory OR all:reasoning)' \
-  --max-results 30 \
-  --output-dir research-output
+optic-research fetch --source arxiv --config config/research.toml --output-dir research-output/arxiv
+optic-research fetch --source crossref --config config/research.toml --output-dir research-output/crossref
+optic-research validate research-output/arxiv/research.json
 ```
 
-The command creates:
+Each source output directory contains a portable `research.json` snapshot and a self-contained `index.html` dashboard. Open the HTML file directly in a modern browser; it does not require a local server or runtime network access.
 
-- `research-output/research.json` — versioned, portable data snapshot.
-- `research-output/index.html` — standalone interactive dashboard.
-
-Open `index.html` directly in a browser. No local web server is required. The dashboard remains usable offline because the data, CSS, and JavaScript are embedded.
-
-## Render an existing snapshot
+## Render an archived snapshot
 
 ```bash
-optic-research dashboard research-output/research.json --output review.html
-optic-research validate research-output/research.json
+optic-research dashboard research-output/arxiv/research.json --output research-output/arxiv/review.html
 ```
 
-These commands do not contact arXiv. They are useful for reviewing an archived snapshot or regenerating the dashboard on another machine.
+This operation does not contact any research source.
 
-## Search syntax
+## Configuration
 
-`--query` is passed to arXiv's `search_query` field. Use arXiv field prefixes such as `ti:`, `au:`, `abs:`, and `cat:` and boolean operators such as `AND`, `OR`, and `ANDNOT`. The monitor does not rewrite or infer the user's query.
+`config/research.toml` controls the arXiv and Crossref queries, source default, maximum records, phrase list, request timeout, minimum Issue score, and maximum Issues per run. Command-line arguments override configuration values. Invalid values are rejected before the network request or publisher is called.
 
-## Relevance terms
+Select `--source arxiv` or `--source crossref`; the configured source defaults to arXiv. The Crossref adapter uses its bibliographic query syntax, while arXiv uses its fielded search syntax.
 
-The default keyword list is intentionally visible in `src/optic_research_monitor/cli.py`. Override it with `--keywords`:
+The phrase score is the percentage of configured phrases found in title, abstract, or category text. It is only a transparent triage mechanism. It is not a model judgment, scientific-quality score, novelty score, or truth assessment.
+
+## Optional GitHub Issue notifications
+
+The scheduled workflow runs daily and can be manually dispatched from GitHub Actions. For local use, provide a fine-grained GitHub token via `GITHUB_TOKEN` or `OPTIC_RESEARCH_GITHUB_TOKEN`, then run:
 
 ```bash
-optic-research fetch \
-  --query 'cat:cs.AI AND all:memory' \
-  --keywords 'memory consolidation' 'agent memory' 'continual learning'
+optic-research publish research-output/arxiv/research.json --repository OWNER/REPOSITORY --config config/research.toml
 ```
 
-A record's score is the percentage of configured phrases found in its title, abstract, or categories. It is a triage aid only. Inspect the displayed matched terms and verify each paper at its canonical source.
+The token needs Issues write only. Never put a token in command-line arguments or a committed config file. The publisher creates deduplicated research Issues only; it cannot edit code or memory.
 
 ## Limits and responsible use
 
-- One request retrieves at most 100 records.
-- HTTP requests have a timeout and the response body is limited to 5 MB.
-- The tool only reads public metadata; it does not download full papers or execute external content.
-- Respect the source provider's usage policies and avoid frequent repeated requests.
-- Treat abstracts, titles, and metadata as untrusted data.
+- The bundled sources are arXiv and Crossref metadata; other sources can be added behind `ResearchSource`.
+- A fetch returns at most 100 records and has bounded time and response size.
+- The monitor does not download full papers or execute external content.
+- Titles, abstracts, and metadata are untrusted data.
+- Human review is required before a research signal changes project design.

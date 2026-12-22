@@ -1,0 +1,26 @@
+# Human-review research discovery defaults. These are transparent triage terms, not an AGI score.
+[research]
+source = "arxiv"
+query = "(all:agent OR all:memory OR all:reasoning OR all:cognition)"
+max_results = 100
+crossref_query = "artificial intelligence agents memory reasoning cognitive architectures"
+minimum_issue_score = 35
+maximum_issues_per_run = 5
+request_timeout_seconds = 30
+
+keywords = [
+  "working memory",
+  "episodic memory",
+  "long-term memory",
+  "memory consolidation",
+  "continual learning",
+  "agent memory",
+  "retrieval augmented generation",
+  "reasoning",
+  "planning",
+  "metacognition",
+  "world model",
+  "tool use",
+  "cognitive architecture",
+  "generalization",
+]

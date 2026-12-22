@@ -1,0 +1,64 @@
+name: OPTIC Research Monitor
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * *"
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: optic-research-monitor
+  cancel-in-progress: false
+
+jobs:
+  discover-and-notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install OPTIC
+        run: python -m pip install .
+      - name: Fetch arXiv metadata
+        run: >-
+          optic-research fetch --source arxiv
+          --config config/research.toml
+          --output-dir research-output/arxiv
+      - name: Fetch Crossref metadata
+        run: >-
+          optic-research fetch --source crossref
+          --config config/research.toml
+          --output-dir research-output/crossref
+      - name: Validate snapshots
+        run: |
+          optic-research validate research-output/arxiv/research.json
+          optic-research validate research-output/crossref/research.json
+      - name: Archive snapshots and offline dashboards
+        uses: actions/upload-artifact@v4
+        with:
+          name: optic-research-${{ github.run_id }}
+          path: research-output/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish deduplicated arXiv signals
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: >-
+          optic-research publish research-output/arxiv/research.json
+          --config config/research.toml
+          --max-issues 3
+      - name: Publish deduplicated Crossref signals
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: >-
+          optic-research publish research-output/crossref/research.json
+          --config config/research.toml
+          --max-issues 3

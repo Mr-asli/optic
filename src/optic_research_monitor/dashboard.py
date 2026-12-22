@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from pathlib import Path
 from typing import Any
+
+from .models import ResearchItem
+from .storage import MAX_SNAPSHOT_BYTES, MAX_SNAPSHOT_ITEMS
 
 
 HTML_TEMPLATE = r'''<!doctype html>
@@ -73,10 +78,38 @@ a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}.shel
 
 
 def render_dashboard(snapshot: dict[str, Any], output_path: Path) -> Path:
-    """Write a self-contained HTML dashboard; all snapshot data is embedded safely."""
-    payload = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"))
+    """Write a self-contained dashboard after validating every embedded record."""
+    if not isinstance(snapshot, dict) or not isinstance(snapshot.get("items"), list):
+        raise ValueError("dashboard snapshot must contain an items array")
+    if len(snapshot["items"]) > MAX_SNAPSHOT_ITEMS:
+        raise ValueError(f"dashboard cannot render more than {MAX_SNAPSHOT_ITEMS} records")
+    normalized_items = [ResearchItem.from_dict(item).to_dict() for item in snapshot["items"]]
+    ids = [item["id"] for item in normalized_items]
+    if len(ids) != len(set(ids)):
+        raise ValueError("dashboard snapshot contains duplicate record identifiers")
+    safe_snapshot = dict(snapshot)
+    safe_snapshot["items"] = normalized_items
+    safe_snapshot["count"] = len(normalized_items)
+    payload = json.dumps(safe_snapshot, ensure_ascii=False, separators=(",", ":"))
+    if len(payload.encode("utf-8")) > MAX_SNAPSHOT_BYTES:
+        raise ValueError("dashboard snapshot exceeds the 20 MB safety limit")
     payload = payload.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     html = HTML_TEMPLATE.replace("__SNAPSHOT__", payload)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(html, encoding="utf-8")
+    temporary_name = None
+    try:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=output_path.parent,
+                                         prefix=f".{output_path.name}.", suffix=".tmp", delete=False) as handle:
+            temporary_name = handle.name
+            handle.write(html)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary_name, output_path)
+    except OSError:
+        if temporary_name:
+            try:
+                os.unlink(temporary_name)
+            except OSError:
+                pass
+        raise
     return output_path

@@ -1,77 +1,76 @@
 # Contributing to OPTIC
 
-Thank you for helping improve OPTIC (Open Prototype Toward Integrated Cognition). Contributions should support the project's abstraction-first, model-agnostic, modular direction and keep the distinction between buildable milestones (M0–M2) and research-dependent work (M3+) clear.
+Thank you for helping improve OPTIC (Open Prototype Toward Integrated Cognition). Contributions should preserve its abstraction-first, model-agnostic, modular direction and keep implemented engineering baselines separate from research-dependent hypotheses.
 
-## Before You Start
+## Before implementation
 
-1. Read the project README and roadmap for current goals and scope.
-2. Search existing Issues and pull requests to avoid duplicate work.
-3. For substantial changes, open an Issue first to discuss the problem and proposed approach.
-4. Do not include secrets, private data, or material you are not permitted to contribute.
+1. Read `README.md`, `ROADMAP.md`, and the relevant architecture decision records.
+2. Search existing Issues and pull requests for related work.
+3. For architecture, memory, persistence, security, or public-contract changes, open an Issue first and document the rationale.
+4. Identify the owner of each affected interface and every downstream consumer.
+5. Do not include secrets, private data, or material you are not permitted to contribute.
 
-For changes that affect architecture, interfaces, memory behavior, or milestone boundaries, explain the design rationale and compatibility implications before implementation.
+## Senior-engineering implementation standard
 
-## Development Setup
+Before writing code, describe:
 
-OPTIC is a Python project. Use a supported Python version specified by the project configuration and follow the setup and test commands documented in the README.
+- The behavior and responsibility being added or changed.
+- Expected inputs, outputs, invariants, and invalid states.
+- Failure modes: network loss, timeout, malformed data, partial writes, duplicate events, resource exhaustion, and adapter errors as applicable.
+- Compatibility impact on public contracts, configuration, stored data, and supported Python versions.
+- Security and trust boundaries, including whether input is external or model-generated.
+- Tests that should fail before the fix and pass after it.
 
-A typical local workflow is:
+Then implement the smallest cohesive change. Avoid speculative abstractions with no current consumer, hidden global state, unbounded work, silent data loss, and automatic retries without idempotency guarantees.
+
+## Development setup
+
+Python 3.11+ is required.
 
 ```bash
-git clone https://github.com/Mr-asli/optic.git
-cd optic
 python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
 ```
 
-Activate the virtual environment using the instructions for your operating system, then install the project's documented development dependencies. Do not commit the virtual environment or local environment files.
+Run checks before submitting:
 
-Before submitting a change:
-- Run the relevant automated tests.
-- Run the configured formatter, linter, and type checks when applicable.
-- Add or update tests for behavior changes.
-- Update documentation when user-facing behavior, interfaces, or setup instructions change.
+```bash
+python -m pytest
+ruff check src tests
+ruff format src tests  # optional formatter
+mypy src/optic_core
+optic-research validate examples/research.json
+```
 
-If a check cannot be run, state why and identify what remains unverified.
+If a check cannot be run, state why and what remains unverified. Network integrations must be tested with fixtures or mocked transports; the default test suite must not require credentials or internet access.
 
-## Engineering Principles
+## Architecture rules
 
-- Prefer small, cohesive changes with clear interfaces.
-- Keep core abstractions independent of any specific model provider where practical.
-- Make module boundaries and dependencies explicit.
-- Preserve deterministic, testable behavior where possible.
-- Document assumptions, limitations, and failure modes.
-- Avoid introducing speculative M3+ functionality as if it were an established M0–M2 capability.
-- Treat external research and generated content as untrusted input.
+- Keep model-provider SDKs behind `ModelAdapter` implementations.
+- Keep research sources behind the `ResearchSource` contract.
+- Preserve Wake, Consolidation, and Dreaming responsibilities.
+- Dream proposals are candidates, never facts or executable instructions.
+- Durable writes must have explicit failure behavior and preserve provenance.
+- External research text and model output are untrusted input.
+- Research Monitor may create Issues only; it must not modify code, settings, branches, commits, or pull requests.
+- Do not mark a roadmap milestone complete without tests and acceptance evidence.
 
-### Memory Architecture
+## Compatibility and persistence
 
-Changes involving the three memory states—wake, consolidation, and dreaming—must preserve their intended separation. Describe state transitions, ownership, persistence, and failure behavior, and add tests for relevant transitions. Do not silently merge responsibilities between states.
+Changes to persisted schemas require a version increment or a documented compatible extension, migration tests, backup guidance, and rollback notes. Never silently reinterpret or discard existing user data.
 
-### Research Monitor Boundary
-
-The standalone Research Monitor is a local, read-only discovery utility. It may retrieve public research metadata and create local JSON/HTML reports for human review. It must not execute retrieved papers, notebooks, repositories, or code; access OPTIC runtime memory; or modify repository code, configuration, documentation, branches, commits, or pull requests.
-
-GitHub is not required for the monitor. If a narrowly scoped Issue publisher is introduced in the future, it must be optional and limited to creating research-signal Issues. Any proposed implementation change must be reviewed and made by a human contributor through the normal contribution workflow.
-
-## Pull Request Process
+## Pull request process
 
 1. Create a focused branch from the latest `main`.
-2. Make changes in logically grouped commits.
-3. Push the branch and open a pull request using the repository template.
-4. Link relevant Issues and describe tests and risks.
-5. Address review feedback and keep the branch up to date with `main`.
-6. Ensure required checks pass and obtain maintainer approval.
+2. Make logically grouped commits.
+3. Describe the design, compatibility impact, risks, and tests in the PR template.
+4. Link relevant Issues and update docs/roadmap as needed.
+5. Address review feedback and keep the branch current.
+6. Ensure required CI checks pass and obtain maintainer approval.
 
-The repository uses **squash merging** and **linear history**. Maintainers merge accepted pull requests as a single squash commit; merge commits are not used. Do not force-push in a way that discards collaborators' work, and coordinate branch rewrites with reviewers.
+Use clear commit messages. Do not force-push in a way that discards collaborators' work.
 
-A pull request may be closed or asked to change if it is out of scope, lacks tests, introduces unnecessary coupling, or weakens security or research-monitor boundaries.
+## License and conduct
 
-## Commit and Review Expectations
-
-Use clear, descriptive commit and pull-request titles. Explain what changed and why, not just which files changed. Be respectful in review discussions, respond constructively, and distinguish objective defects from preferences.
-
-By submitting a contribution, you confirm that you have the right to submit it and that you agree it may be distributed under the repository's Apache License 2.0. Do not submit third-party material unless its licensing is compatible and its origin and license are documented.
-
-## Questions
-
-For project questions and proposed work, use GitHub Discussions or Issues where available. For security concerns, follow [SECURITY.md](SECURITY.md) instead of filing a public Issue.
+By submitting a contribution, you confirm that you have the right to submit it under Apache License 2.0. Follow `CODE_OF_CONDUCT.md`. Do not submit third-party material unless its license is compatible and its origin is documented.

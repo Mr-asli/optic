@@ -27,3 +27,9 @@ Good-faith security research conducted within these boundaries is appreciated. T
 ## Secrets and Sensitive Data
 
 Never commit credentials, API keys, tokens, private keys, personal data, or production configuration. If a secret is exposed, revoke or rotate it immediately; removing it from a later commit does not make it safe.
+
+## Automated research workflow permissions
+
+The scheduled Research Monitor workflow requires only `contents: read` and `issues: write`. It must not receive `contents: write`, `pull-requests: write`, or administration permissions. Its GitHub token is used only to create research notification Issues. Do not replace this with a broad personal access token.
+
+The monitor treats external titles and abstracts as untrusted data. It does not execute external content or grant model output repository write access.

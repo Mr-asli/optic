@@ -30,3 +30,36 @@ def test_dashboard_is_self_contained_and_escapes_markup(tmp_path: Path):
     assert "\\u003ctitle\\u003e" in html
     assert "fetch(" not in html
     assert 'id="snapshot-data"' in html
+
+
+def test_snapshot_rejects_count_mismatch_and_unsafe_url(tmp_path: Path):
+    path = tmp_path / "bad.json"
+    payload = {"schema_version": 1, "generated_at": "now", "query": "q", "count": 2, "items": [sample_item().to_dict()]}
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    import pytest
+    with pytest.raises(ValueError):
+        load_snapshot(path)
+    bad = sample_item().to_dict()
+    bad["url"] = "javascript:alert(1)"
+    with pytest.raises(ValueError):
+        from optic_research_monitor.models import ResearchItem
+        ResearchItem.from_dict(bad)
+
+
+def test_dashboard_rejects_unsafe_direct_input(tmp_path: Path):
+    import pytest
+    from optic_research_monitor.models import ResearchItem
+    bad = sample_item().to_dict()
+    bad["url"] = "javascript:alert(1)"
+    with pytest.raises(ValueError):
+        render_dashboard({"items": [bad]}, tmp_path / "bad.html")
+
+
+def test_research_url_cannot_embed_credentials():
+    import pytest
+    from optic_research_monitor.models import ResearchItem
+
+    payload = sample_item().to_dict()
+    payload["url"] = "https://user:password@example.org/paper"
+    with pytest.raises(ValueError):
+        ResearchItem.from_dict(payload)

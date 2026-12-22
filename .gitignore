@@ -173,3 +173,8 @@ research-output/
 !.github/
 !.editorconfig
 !.env.example
+
+# OPTIC runtime state and local research data
+.optic-data/
+research-dashboard.html
+*.lock

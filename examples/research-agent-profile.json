@@ -1,0 +1,25 @@
+{
+  "project_id": "optic",
+  "mission": "Develop modular, model-agnostic foundations and reproducible research toward increasingly general cognition.",
+  "research_areas": [
+    "memory systems and retrieval",
+    "reasoning and planning",
+    "agent architectures",
+    "continual learning and evaluation"
+  ],
+  "current_capabilities": [
+    "bounded agent execution",
+    "transactional persistent memory",
+    "provider-neutral model contracts"
+  ],
+  "open_questions": [
+    "How can long-horizon planning remain reliable under uncertainty?",
+    "How should memory systems detect contradictions and prevent harmful forgetting?",
+    "Which evaluations measure transfer to unfamiliar tasks?"
+  ],
+  "constraints": [
+    "Do not execute downloaded code",
+    "Do not modify repository files autonomously",
+    "Require reproducible evidence and human review"
+  ]
+}

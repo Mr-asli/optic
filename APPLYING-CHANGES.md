@@ -1,42 +1,33 @@
-# Applying this OPTIC update
+# Applying a complete OPTIC release archive
 
-This ZIP is an **overlay**, not a full repository export. Extract its contents into the root of a fresh clone of `https://github.com/Mr-asli/optic` and allow the listed files to replace their existing counterparts.
+This file describes how to apply a **full repository archive**, not an overlay of selected files.
 
-No GitHub repository, branch, commit, issue, or pull request was modified while preparing this package.
+## Recommended: fresh working directory
 
-## Replaced files
+1. Back up your current working copy and any local `.optic-data/` or `research-output/` files.
+2. Extract the archive into a new directory.
+3. Review `CHANGELOG.md`, `README.md`, and `ROADMAP.md` before using the release.
+4. Create a virtual environment and install the project:
 
-- `README.md` — rewritten project overview, architecture, Research Monitor guide, and static dashboard preview.
-- `CONTRIBUTING.md` — clarified the local, read-only Research Monitor boundary.
-- `.gitignore` — preserves the repository's existing ignore rules and adds `research-output/`.
-- `assets/logo.svg` — replaced with a vector trace of the supplied black-and-white reference mark.
-- `assets/banner.svg` — updated to use the same supplied mark and black-and-white identity.
+   ```bash
+   python -m venv .venv
+   source .venv/bin/activate
+   python -m pip install -e ".[dev]"
+   ```
 
-## Added files
+5. Verify the release:
 
-- `pyproject.toml`
-- `assets/optic-mark.png` — supplied logo artwork, retained as the exact raster reference.
-- `assets/optic-icon.svg` — compact black-backed heading icon derived from the same mark.
-- `assets/optic-architecture.svg`
-- `assets/research-monitor-preview.svg`
-- `docs/research-monitor/ARCHITECTURE.md`
-- `docs/research-monitor/USAGE.md`
-- `src/optic_research_monitor/` — standalone package and CLI.
-- `tests/` — deterministic tests.
-- `examples/research.json` and `examples/index.html` — clearly labelled demo snapshot and browser preview.
+   ```bash
+   python -m pytest
+   optic-research validate examples/research.json
+   ```
 
-## Verify after extraction
+6. Compare the new directory with your existing clone and selectively migrate local data. Do not overwrite `.env`, credentials, or runtime memory without a deliberate backup and migration review.
 
-```bash
-python -m pip install -e ".[dev]"
-python -m pytest
-optic-research validate examples/research.json
-```
+## Existing Git clone
 
-To fetch live arXiv metadata and create a local dashboard:
+For a Git-managed installation, use a separate branch or a clean worktree. Review the complete diff before merging. Do not extract an archive over a working tree with uncommitted changes. The release archive does not push commits or change GitHub settings on your behalf.
 
-```bash
-optic-research fetch --query '(all:agent OR all:memory OR all:reasoning)' --max-results 30 --output-dir research-output
-```
+## Important
 
-Open `research-output/index.html` directly in a browser. The generated dashboard is self-contained and does not require GitHub or a local web server.
+The Research Monitor's GitHub Issue workflow requires review of `.github/workflows/research-monitor.yml` and its `issues: write` permission. It does not need or receive permission to modify repository contents, branches, commits, or pull requests.

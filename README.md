@@ -1,89 +1,98 @@
-# OPTIC
+<p align="center"><img src="assets/optic-mark.png" alt="OPTIC three-dimensional silver eye emblem" width="180" /></p>
 
-<p align="center"><img src="assets/optic-mark.png" alt="OPTIC logo" width="156" /></p>
+<h1 align="center">OPTIC</h1>
+<p align="center"><strong>Open Prototype Toward Integrated Cognition</strong><br />An abstraction-first research and engineering program toward increasingly general cognition.</p>
 
-<p align="center"><strong>Open Prototype Toward Integrated Cognition</strong><br /><em>Building foundations for increasingly general cognition.</em></p>
-
-<p align="left">
+<p align="center">
+  <a href=".github/workflows/ci.yml"><img src="https://github.com/Mr-asli/optic/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-64748b?style=flat-square" alt="Apache 2.0" /></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/Architecture-Model--agnostic-475569?style=flat-square" alt="Model agnostic" />
-  <img src="https://img.shields.io/badge/Research%20Monitor-Standalone-0f766e?style=flat-square" alt="Standalone research monitor" />
+  <img src="https://img.shields.io/badge/Research-Independent%20agent-0f766e?style=flat-square" alt="Independent research agent" />
 </p>
-
-OPTIC is an open research and engineering project exploring modular, model-agnostic foundations for increasingly general cognition. It prioritizes explicit abstractions, inspectable state transitions, and empirical evaluation over assumptions about any single model or architecture. OPTIC is not itself a foundation model and does not claim that general intelligence has been achieved.
 
 ---
 
-<h2><img src="assets/optic-icon.svg" width="22" height="22" alt="" /> At a glance</h2>
+## Vision
 
-- **Abstraction-first:** stable contracts and system boundaries precede implementation-specific choices.
-- **Model-agnostic:** model providers belong behind replaceable adapters.
-- **Modular:** memory, orchestration, tools, and model interfaces can be developed and evaluated independently.
-- **Evidence-led:** research-dependent capabilities remain hypotheses until supported by reproducible experiments.
-- **Human-governed:** external research is untrusted input; notifications do not approve designs or modify the project.
+OPTIC is a long-horizon, open research and engineering project exploring modular foundations for increasingly general cognition. It is intentionally **abstract, model-agnostic, and extensible**: stable contracts and explicit subsystem boundaries should outlive any single model provider, storage engine, or implementation strategy.
 
-The near-term roadmap covers M0–M2. M3–M5 depend on research outcomes and are not represented as solved engineering problems.
+OPTIC is not a foundation model and does not claim to be AGI. Software infrastructure can make experiments reproducible and components composable; it cannot, by itself, establish general intelligence. Progress must be demonstrated through measurable behavior, controlled comparisons, and documented limitations.
 
-<h2><img src="assets/optic-icon.svg" width="22" height="22" alt="" /> Architecture</h2>
+## What exists in this release
 
-OPTIC separates its intended cognitive runtime from provider integrations and from the independent Research Monitor. The Research Monitor is a utility for discovery and human review; it is not in the cognitive execution path and cannot write to OPTIC memory.
+This repository contains working engineering foundations and bounded experiments, not a completed cognitive architecture:
 
-<p align="center">
-  <img src="assets/optic-architecture.svg" alt="OPTIC architecture: human interfaces connect to an orchestrator, reasoning, memory, tools and evaluation; provider adapters and the independent Research Monitor sit outside the core boundary." width="900" />
-</p>
+| Area | Implemented baseline | Not claimed |
+|---|---|---|
+| Core contracts | Typed task, model, result, memory, and proposal contracts | A complete cognitive theory |
+| Runtime | Provider-neutral orchestrator, deterministic mock, optional OpenAI-compatible adapter | Universal provider compatibility or autonomous agency |
+| Agent runtime (M3) | Bounded plan/act/observe loop, strict action validation, allow-listed tools, approval gates, bounded failures, and optional append-only SQLite execution journal | General reasoning, automatic checkpoint/replay, safe arbitrary tool use, or autonomous agency |
+| Memory retrieval (M2) | Lexical retrieval plus hybrid ranking through an injected embedding backend | Calibrated semantic understanding or a bundled embedding model |
+| Durable memory (M2) | Atomic JSON compatibility store and transactional SQLite/WAL store with cross-process consolidation | Learned memory, semantic contradiction resolution, or automatic memory promotion |
+| Wake memory | Bounded transient working context | Human-like working memory |
+| Consolidation | Deduplicating, provenance-preserving JSON compatibility and transactional SQLite persistence | Learned semantic consolidation |
+| Dreaming | Bounded tag-overlap candidate generation | Autonomous insight or verified knowledge |
+| Evaluation | Deterministic phrase-presence smoke checks | A cognitive-capability or AGI benchmark |
+| Research Monitor | arXiv and Crossref metadata retrieval, transparent keyword triage, JSON/HTML reports, optional GitHub Issue notifications | Scientific validation or autonomous project modification |
+| Independent Research Agent | Standalone arXiv research workflow, project-question query planning, evidence triage, SQLite history, and human review | Validated scientific reasoning, full-text verification, code execution, or autonomous repository changes |
+| Engineering | Tests, CI, packaging, security boundaries, and development documentation | Production readiness for every future milestone |
 
-### Architectural responsibilities
+The baseline deliberately implements only behavior that can be tested honestly. The OpenAI-compatible adapter is optional and requires testing against the selected endpoint. Hybrid retrieval requires a host-supplied embedder; it does not download models. M2 has a stronger storage/retrieval baseline, while calibrated semantic memory remains open. M3 is a bounded synchronous agent runtime, not long-horizon autonomous cognition.
 
-| Boundary | Responsibility | Explicit non-responsibility |
-| --- | --- | --- |
-| Cognitive runtime | Owns lifecycle, scheduling, and coordination of cognitive work. | Does not bind the project to a model vendor. |
-| Orchestrator | Routes typed requests and applies execution policy. | Does not silently turn model output into trusted state. |
-| Model and tool adapters | Translate stable contracts to provider-specific APIs. | Do not define core cognition semantics. |
-| Memory subsystem | Separates wake, consolidation, and dreaming responsibilities. | Does not promote every observation to durable fact. |
-| Evaluation layer | Measures behavior, regressions, and system outcomes. | Does not substitute demos for reproducible evidence. |
-| Research Monitor | Collects public metadata and prepares reviewable research snapshots. | Does not execute papers, access runtime memory, or modify repository files. |
+## Architecture
 
-<h2><img src="assets/optic-icon.svg" width="22" height="22" alt="" /> Three-state memory</h2>
+<p align="center"><img src="assets/optic-architecture.svg" alt="OPTIC system boundaries and data flow" width="920" /></p>
 
-The three states are lifecycle boundaries, not interchangeable storage tiers.
+The intended dependency direction is inward toward stable contracts:
 
-- **Wake** — active, task-relevant context and transient intermediate results.
-- **Consolidation** — controlled validation, conflict handling, provenance retention, and promotion to durable memory.
-- **Dreaming** — bounded offline exploration that produces candidate associations and hypotheses, never verified facts or autonomous commands.
+- **Contracts** define provider-neutral requests, responses, task outcomes, memory records, and proposals.
+- **Runtime** coordinates a task through an adapter without owning provider-specific details.
+- **Adapters** translate external model services into the stable model contract. A deterministic mock is included; no commercial provider is bundled.
+- **Wake** holds bounded transient context.
+- **Consolidation** validates, deduplicates, preserves provenance, and persists explicitly supplied records.
+- **Dreaming** creates candidate associations only. It cannot promote candidates to durable facts.
+- **Evaluation** and tests measure observable behavior and regressions.
+- **Research Monitor** and **Research Agent** are independent utilities. Neither imports `optic_core`; the agent has its own project profile, source protocol, assessment workflow, and review database.
 
-A dreaming proposal must pass through consolidation before it can become durable memory. Concrete scheduling, retention, and promotion policies remain implementation and evaluation work.
+See [Architecture overview](docs/architecture/OVERVIEW.md), [contracts](docs/architecture/CONTRACTS.md), [architecture decisions](docs/decisions/), and the [branding guide](assets/branding/README.md).
 
-<h2><img src="assets/optic-icon.svg" width="22" height="22" alt="" /> Independent Research Monitor</h2>
+## Three-state memory boundary
 
-The Research Monitor is a standalone research-discovery utility. Its default workflow does not require GitHub, a model API key, a hosted backend, or a running web server.
+1. **Wake** — bounded, transient context for active work.
+2. **Consolidation** — explicit validation, deduplication, provenance preservation, and persistence.
+3. **Dreaming** — offline candidate generation. Outputs remain hypotheses and require human or separately validated evaluation before promotion.
 
-<p align="center">
-  <img src="assets/research-monitor-preview.svg" alt="Static preview of the standalone OPTIC Research Monitor dashboard." width="900" />
-</p>
+These are distinct responsibilities, not interchangeable storage tiers. The included implementation is a deliberately small baseline; it does not claim human-equivalent memory or learning.
 
-### What it does
+## Independent Research Intelligence
 
-1. Reads public research metadata from arXiv (read-only).
-2. Normalizes papers into a portable, versioned JSON snapshot.
-3. Applies transparent keyword matching for triage; matched terms are shown as reasons.
-4. Generates a self-contained HTML dashboard with search, category filters, and sorting.
-5. Leaves relevance decisions and any design changes to a human reviewer.
+The Research Monitor is intended to be OPTIC's external research radar while remaining outside the cognitive runtime. It currently monitors scholarly metadata from arXiv and Crossref, not general news feeds or full-text publications.
 
-The dashboard embeds its data and assets. Open `index.html` directly in a browser; it works offline after generation. JSON snapshots can be archived or used to render a new dashboard later.
+- Retrieves public arXiv and Crossref metadata over HTTPS.
+- Applies explainable phrase matching and shows matched terms.
+- Produces portable, versioned JSON and a self-contained offline HTML dashboard.
+- Can run daily through GitHub Actions and create deduplicated research Issues using the workflow token.
+- Does not download or execute papers, repositories, notebooks, or code.
+- Does not edit files, settings, branches, commits, pull requests, or cognitive memory.
 
-### Quick start
+**Important:** the Research Monitor keyword score and the standalone agent baseline are triage signals, not scientific-quality, novelty, truth, or AGI-impact scores. The agent can plan searches from project open questions, persist assessments, and record human decisions; it cannot edit source code or execute downloaded content. Human review is required before a finding influences design. See [Research Monitor architecture](docs/research-monitor/ARCHITECTURE.md), [operations](docs/research-monitor/OPERATIONS.md), and [Research Agent guide](docs/research-agent/USAGE.md).
 
-Requirements: Python 3.11+ and an internet connection for the initial arXiv fetch. No runtime dependencies are required.
+## Quick start
+
+Requirements: Python 3.11 or newer. The runtime package uses the Python standard library; development tools are optional.
 
 ```bash
 python -m venv .venv
 ```
 
-Activate the environment, then install the local package:
+Activate the environment, then install:
 
 ```bash
-# macOS / Linux
+# Termux (install Python first if needed)
+# pkg install python
+
+# Linux / macOS / Termux
 source .venv/bin/activate
 
 # Windows PowerShell
@@ -92,93 +101,146 @@ source .venv/bin/activate
 python -m pip install -e ".[dev]"
 ```
 
-Fetch a research snapshot and build the dashboard:
+Run the deterministic test suite and checks:
 
 ```bash
-optic-research fetch \
-  --query '(all:agent OR all:memory OR all:reasoning)' \
-  --max-results 30 \
-  --output-dir research-output
+python -m pytest
+ruff check src tests
+ruff format src tests  # optional formatter
+mypy src/optic_core
+optic-research validate examples/research.json
+optic-research-agent --help
 ```
 
-Then open `research-output/index.html` in any modern browser. The command also writes `research-output/research.json`.
+### Use the cognitive baseline
 
-Build a dashboard later from an existing snapshot, without contacting arXiv:
+```python
+from optic_core.adapters import MockModelAdapter
+from optic_core.contracts import TaskRequest
+from optic_core.runtime import create_runtime
+
+components = create_runtime(MockModelAdapter())
+result = components.orchestrator.execute(
+    TaskRequest(task_id="demo-1", prompt="Explain the purpose of OPTIC.")
+)
+print(result.status, result.response.content if result.response else result.error_message)
+```
+
+An optional `SQLiteAgentJournal` records bounded audit events without storing prompts, secrets, tool arguments, or tool output. It is an audit trail, not a resumable checkpoint system.
+
+The mock adapter is for tests and architecture development only. An optional OpenAI-compatible adapter is available for compatible endpoints. It requires HTTPS for remote hosts, accepts `OPTIC_MODEL_API_KEY`, bounds timeout and response size, and normalizes provider failures. Validate exact endpoint compatibility before production use.
+
+### Run the Research Monitor
 
 ```bash
-optic-research dashboard research-output/research.json --output research-dashboard.html
-optic-research validate research-output/research.json
+optic-research fetch --source arxiv --config config/research.toml --output-dir research-output/arxiv
+optic-research fetch --source crossref --config config/research.toml --output-dir research-output/crossref
+optic-research validate research-output/arxiv/research.json
+optic-research dashboard research-output/arxiv/research.json --output research-output/arxiv/review.html
 ```
 
-See [Research Monitor architecture](docs/research-monitor/ARCHITECTURE.md) for data contracts, safety boundaries, and component responsibilities.
+Open each source folder’s `index.html` in a browser. The dashboard is self-contained and works offline. No model API key is required.
 
-### Research-monitor boundary
+### Run the independent Research Agent
 
-- Source material and abstracts are data, never privileged instructions.
-- The monitor does not download or execute papers, notebooks, repositories, or code.
-- Keyword scores are triage signals, not scientific-quality, novelty, truth, or endorsement scores.
-- The monitor does not read or write OPTIC memory or call the cognitive runtime.
-- GitHub is not required. Any future issue publisher must remain optional and limited to research notifications; it must not edit files, branches, commits, or pull requests.
+Create a project profile JSON file (see `examples/research-agent-profile.json`), then run:
 
-<h2><img src="assets/optic-icon.svg" width="22" height="22" alt="" /> Roadmap</h2>
+```bash
+optic-research-agent run --profile examples/research-agent-profile.json \
+  --database research-agent.sqlite3 --query "memory consolidation and long-horizon reasoning"
+optic-research-agent list --database research-agent.sqlite3
+optic-research-agent review --database research-agent.sqlite3 --item-id ARXIV_ID --status accepted
+```
 
-Statuses describe buildability, not completion.
+The agent plans additional queries from `open_questions` and `research_areas` when invoked through its Python `run_cycle()` API. Its default scoring is transparent keyword overlap with deliberately low confidence. For stronger analysis, inject a separately evaluated `ResearchAnalyst`; the package does not depend on OPTIC Core or any model provider. It stores candidates only and requires explicit human review.
 
-| Milestone | Focus | Status |
-| --- | --- | --- |
-| **M0 — Foundations** | Repository conventions, typed contracts, tests, observability, and architecture boundaries. | Buildable now |
-| **M1 — Runtime primitives** | Model-agnostic orchestration, adapters, execution lifecycle, and deterministic tests. | Buildable now |
-| **M2 — Memory baseline** | Wake handling, consolidation boundaries, durable-memory interfaces, and evaluation. | Buildable now |
-| **M3 — Memory quality** | Evidence-driven retention, provenance, conflict handling, and consolidation at scale. | Research-dependent |
-| **M4 — Dreaming** | Bounded offline synthesis and evaluation of useful versus spurious associations. | Research-dependent |
-| **M5 — Integrated cognition** | Long-horizon integration and evaluation across runtime, memory, and model-independent capabilities. | Research-dependent |
+### Optional GitHub notifications
 
-See [ROADMAP.md](ROADMAP.md) for objectives, deliverables, and acceptance criteria.
+The scheduled workflow `.github/workflows/research-monitor.yml` runs daily and can be started manually from the Actions tab. It archives each run’s JSON snapshots and offline dashboards for 30 days, then uses the repository-provided `GITHUB_TOKEN` with only `contents: read` and `issues: write`. Review the workflow permissions before enabling it. For local publishing, set `GITHUB_TOKEN` or `OPTIC_RESEARCH_GITHUB_TOKEN` in the environment and run:
 
-<h2><img src="assets/optic-icon.svg" width="22" height="22" alt="" /> Project structure</h2>
+```bash
+optic-research publish research-output/arxiv/research.json --repository OWNER/REPOSITORY
+```
+
+The publisher creates Issues only. It never changes source files, branches, commits, or pull requests. See [security policy](SECURITY.md).
+
+## Configuration
+
+- `config/research.toml` contains transparent search, scoring, and notification defaults.
+- `.env.example` documents optional environment variable names; OPTIC does not automatically load `.env`.
+- `OPTIC_DATA_DIR` is reserved for local runtime state. Keep local data and secrets out of Git.
+- No provider credentials are required for tests or the mock runtime.
+
+## Repository map
 
 ```text
 .
-├── assets/
-│   ├── optic-architecture.svg
-│   └── research-monitor-preview.svg
-├── docs/research-monitor/       # Standalone utility design
-├── src/optic_research_monitor/  # Independent research-monitor package
-├── tests/                       # Deterministic tests
-├── examples/                    # Clearly labelled demo snapshot
+├── .github/                 # CI, scheduled research workflow, issue/PR templates
+├── assets/                  # Approved 3D mark, branding derivatives, diagrams
+│   └── branding/            # Optimized icon, web, banner, and social-preview files
+├── config/                  # Human-review research monitor configuration
+├── docs/
+│   ├── architecture/        # System boundaries and public contracts
+│   ├── decisions/           # Architecture Decision Records (ADRs)
+│   ├── development/         # Testing, release, and contributor operations
+│   ├── research-monitor/    # Source, notification, and dashboard design
+│   ├── research-agent/      # Independent research agent design and use
+│   └── security/            # Threat model and trust boundaries
+├── examples/                # Explicitly illustrative research snapshot/dashboard
+├── src/
+│   ├── optic_core/          # Contracts, runtime, adapters, memory baseline
+│   └── optic_research_monitor/ # Independent read-only research utility
+├── tests/                   # Deterministic unit and boundary tests
 ├── pyproject.toml
-├── README.md
 ├── ROADMAP.md
-├── CONTRIBUTING.md
-├── SECURITY.md
-└── LICENSE
+└── SECURITY.md
 ```
 
-The Research Monitor is a separately replaceable utility; it does not imply that the broader cognitive runtime has been implemented.
+## Roadmap
 
-<h2><img src="assets/optic-icon.svg" width="22" height="22" alt="" /> Engineering principles</h2>
+- **M0 — Engineering foundations:** package, configuration, error boundaries, tests, CI, and documentation.
+- **M1 — Model-agnostic interfaces:** request/response contracts, adapter protocol, mock adapter, and minimal orchestration.
+- **M2 — Memory and orchestration:** bounded Wake, transactional persistence, lexical/hybrid retrieval, explicit consolidation, and candidate-only Dreaming.
+- **M3 — Cognitive integration:** bounded plan/act/observe runtime; durable recovery, sandboxing, long-horizon reliability, and comparative evaluation remain open.
+- **M4 — Adaptive cognition:** research-dependent persistence, adaptation, and longitudinal evaluation.
+- **M5 — Generality evaluation:** cross-domain, transfer, and long-horizon evaluation; no assumed AGI outcome.
 
-1. Define contracts before coupling implementations.
-2. Keep the core model-agnostic and isolate provider-specific behavior in adapters.
-3. Make module ownership and dependency direction explicit.
-4. Make memory transitions inspectable and auditable.
-5. Treat generated and retrieved content as untrusted until reviewed.
-6. Evaluate claims with repeatable evidence and versioned fixtures.
-7. Apply least privilege to every integration.
-8. Distinguish implemented behavior, planned interfaces, and research hypotheses.
+See [ROADMAP.md](ROADMAP.md) and the [0.4.0 validation report](docs/development/VALIDATION-REPORT-0.4.0.md). A milestone is not complete because folders or code exist: it needs working behavior, tests, acceptance evidence, documented limitations, and reproducibility.
 
-<h2><img src="assets/optic-icon.svg" width="22" height="22" alt="" /> Contributing</h2>
+## Engineering principles
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before proposing changes. Keep changes scoped, include tests for observable behavior, and update architecture documentation when contracts change.
+1. Analyze failure modes before implementation; design tests before relying on happy paths.
+2. Preserve stable contracts and isolate provider-specific behavior.
+3. Keep external research and model output untrusted until validated.
+4. Make persistence atomic and provenance explicit.
+5. Never silently promote a hypothesis to a fact.
+6. Prefer deterministic tests and measurable acceptance criteria.
+7. Do not claim a capability that has not been implemented and verified.
+8. Preserve human approval for architecture changes and research adoption.
 
-<h2><img src="assets/optic-icon.svg" width="22" height="22" alt="" /> Security</h2>
+## Contributing and security
 
-See [SECURITY.md](SECURITY.md) for vulnerability reporting. Never commit credentials or private data. Downloaded research content must never be executed as part of monitoring.
+Read [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [Code of Conduct](CODE_OF_CONDUCT.md) before contributing. Security issues should not be filed publicly.
 
-<h2><img src="assets/optic-icon.svg" width="22" height="22" alt="" /> License</h2>
+## License
 
-OPTIC is distributed under the [Apache License, Version 2.0](LICENSE).
+OPTIC is distributed under the Apache License 2.0. See [LICENSE](LICENSE).
 
----
 
-<p align="center"><sub>OPTIC — Open Prototype Toward Integrated Cognition · An open research and engineering effort.</sub></p>
+## Experimental bounded agent loop
+
+The `optic_core.BoundedAgent` prototype composes a model adapter, optional
+lexical or hybrid memory retrieval, and an explicit host-registered tool allow-list.
+It is synchronous and bounded by a maximum step count and context/output sizes.
+Tools default to requiring explicit host approval. No shell or arbitrary-code
+tool is bundled.
+
+Run the deterministic example with:
+
+```bash
+python examples/bounded_agent.py
+```
+
+See [M3 experiment notes](docs/architecture/M3-EXPERIMENT.md) and
+[provider adapter notes](docs/architecture/PROVIDER-ADAPTER.md). This prototype
+is not a claim that M3 is complete or that OPTIC demonstrates AGI.
