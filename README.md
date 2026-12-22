@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/optic-mark.png" alt="OPTIC three-dimensional silver eye emblem" width="180" /></p>
+<p align="center"><img src="assets/logo.svg" alt="OPTIC vector silver eye emblem" width="180" /></p>
 
 <h1 align="center">OPTIC</h1>
 <p align="center"><strong>Open Prototype Toward Integrated Cognition</strong><br />An abstraction-first research and engineering program toward increasingly general cognition.</p>
