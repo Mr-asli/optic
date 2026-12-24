@@ -1,8 +1,49 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
-     viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
-  <title id="title">OPTIC emblem</title>
-  <desc id="desc">The exact spiral-eye emblem cropped from the approved OPTIC chrome logo reference.</desc>
-  <image x="0" y="0" width="512" height="512" preserveAspectRatio="xMidYMid meet"
-         href="branding/optic-mark-512.png" xlink:href="branding/optic-mark-512.png" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-labelledby="title desc">
+<title id="title">OPTIC emblem</title>
+<desc id="desc">The same custom vector spiral-eye geometry used in the OPTIC wordmark, without lettering.</desc>
+
+<defs>
+ <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#f9fcff"/><stop offset=".16" stop-color="#8f9eae"/>
+  <stop offset=".30" stop-color="#ffffff"/><stop offset=".52" stop-color="#68798c"/>
+  <stop offset=".75" stop-color="#f4f8fc"/><stop offset="1" stop-color="#526274"/>
+ </linearGradient>
+ <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#182635"/><stop offset=".25" stop-color="#dce8f4"/>
+  <stop offset=".5" stop-color="#526477"/><stop offset=".75" stop-color="#f4f8ff"/>
+  <stop offset="1" stop-color="#101c2a"/>
+ </linearGradient>
+ <linearGradient id="blue" x1="0" y1="0" x2="1" y2="0">
+  <stop offset="0" stop-color="#006bff" stop-opacity="0"/>
+  <stop offset=".48" stop-color="#8bdcff"/><stop offset=".55" stop-color="#168bff"/>
+  <stop offset="1" stop-color="#006bff" stop-opacity="0"/>
+ </linearGradient>
+ <linearGradient id="letterChrome" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#f7fbff"/><stop offset=".17" stop-color="#8292a4"/>
+  <stop offset=".34" stop-color="#ffffff"/><stop offset=".55" stop-color="#66788b"/>
+  <stop offset=".76" stop-color="#eef4fb"/><stop offset="1" stop-color="#728397"/>
+ </linearGradient>
+ <filter id="blueGlow" x="-40%" y="-40%" width="180%" height="180%">
+  <feGaussianBlur stdDeviation="8" result="b"/>
+  <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+ </filter>
+</defs>
+
+<rect width="800" height="600" fill="#030609"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M58 292 C165 160 295 82 432 80 C565 78 660 150 720 250" stroke="#07111d" stroke-width="66" transform="translate(0 10)"/>
+<path d="M65 300 C164 418 282 495 414 500 C555 505 678 411 742 286" stroke="#07111d" stroke-width="70" transform="translate(0 10)"/>
+<path d="M65 300 C158 205 260 145 365 145 C472 145 548 215 538 296 C529 373 458 420 382 398 C315 378 286 315 317 259 C340 218 388 204 432 224" stroke="#07111d" stroke-width="70" transform="translate(0 10)"/>
+<path d="M58 292 C165 160 295 82 432 80 C565 78 660 150 720 250" stroke="url(#edge)" stroke-width="62"/>
+<path d="M65 300 C164 418 282 495 414 500 C555 505 678 411 742 286" stroke="url(#edge)" stroke-width="66"/>
+<path d="M65 300 C158 205 260 145 365 145 C472 145 548 215 538 296 C529 373 458 420 382 398 C315 378 286 315 317 259 C340 218 388 204 432 224" stroke="url(#edge)" stroke-width="66"/>
+<path d="M58 292 C165 160 295 82 432 80 C565 78 660 150 720 250" stroke="url(#chrome)" stroke-width="48"/>
+<path d="M65 300 C164 418 282 495 414 500 C555 505 678 411 742 286" stroke="url(#chrome)" stroke-width="52"/>
+<path d="M65 300 C158 205 260 145 365 145 C472 145 548 215 538 296 C529 373 458 420 382 398 C315 378 286 315 317 259 C340 218 388 204 432 224" stroke="url(#chrome)" stroke-width="52"/>
+<path d="M75 284 C180 160 302 95 433 94 C555 94 642 155 700 238" stroke="#fff" stroke-width="4" opacity=".82"/>
+<path d="M78 320 C180 426 292 480 414 484 C548 488 660 405 727 296" stroke="#fff" stroke-width="4" opacity=".82"/>
+<path d="M79 286 C171 205 267 162 365 162 C455 162 527 219 519 293" stroke="#fff" stroke-width="4" opacity=".82"/>
+<path d="M48 300 C150 175 260 110 390 112" stroke="#168cff" stroke-width="5" opacity=".9" filter="url(#blueGlow)"/>
+<path d="M170 472 C280 555 420 573 535 525" stroke="#168cff" stroke-width="5" opacity=".9" filter="url(#blueGlow)"/>
+</g>
 </svg>

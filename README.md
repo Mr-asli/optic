@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/branding/optic-logo-3d.webp" alt="OPTIC polished chrome spiral-eye logo with electric-blue light" width="760" /></p>
+<p align="center"><img src="assets/branding/optic-logo.svg" alt="OPTIC vector chrome spiral-eye logo" width="760" /></p>
 
 <h1 align="center">OPTIC</h1>
 <p align="center"><strong>Open Prototype Toward Integrated Cognition</strong><br />An abstraction-first research and engineering program toward increasingly general cognition.</p>
@@ -13,7 +13,7 @@
 
 ---
 
-## Vision
+## <img src="assets/branding/optic-mark.svg" width="20" height="20" alt="" /> Vision
 
 OPTIC is a long-horizon, open research and engineering project exploring modular foundations for increasingly general cognition. It is intentionally **abstract, model-agnostic, and extensible**: stable contracts and explicit subsystem boundaries should outlive any single model provider, storage engine, or implementation strategy.
 
@@ -40,7 +40,7 @@ OPTIC v0.5.2 is a branding-consistency patch on the v0.5.1 engineering release. 
 
 External services remain optional and read-only at the research-source boundary. Automated tests validate parsers, contracts, failure paths and deterministic behavior; they do not prove that a live provider is reachable from every environment. The Ollama adapter is implemented, but a live Ollama server was not available in the build environment for an end-to-end model invocation. No AGI capability is claimed.
 
-## Architecture
+## <img src="assets/branding/optic-mark.svg" width="20" height="20" alt="" /> Architecture
 
 <p align="center"><img src="assets/optic-architecture.svg" alt="OPTIC system boundaries and data flow" width="920" /></p>
 
@@ -81,7 +81,7 @@ The Research Monitor is OPTIC's scheduled research radar and remains outside the
 
 Monitor relevance and Agent relevance are triage signals, not scientific-quality, novelty, truth or AGI-impact scores. Abstracts and metadata can be incomplete or incorrect. Human review is required before a finding influences design. See [Research Monitor architecture](docs/research-monitor/ARCHITECTURE.md), [operations](docs/research-monitor/OPERATIONS.md), and [Research Agent guide](docs/research-agent/USAGE.md).
 
-## Quick start
+## <img src="assets/branding/optic-mark.svg" width="20" height="20" alt="" /> Quick start
 
 Requirements: Python 3.11 or newer. The runtime package uses the Python standard library; development tools are optional.
 
@@ -210,7 +210,7 @@ The publisher creates Issues only. It never changes source files, branches, comm
 └── SECURITY.md
 ```
 
-## Roadmap
+## <img src="assets/branding/optic-mark.svg" width="20" height="20" alt="" /> Roadmap
 
 - **M0 — Engineering foundations:** package, configuration, error boundaries, tests, CI, and documentation.
 - **M1 — Model-agnostic interfaces:** request/response contracts, adapter protocol, mock adapter, and minimal orchestration.

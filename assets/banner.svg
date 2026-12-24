@@ -1,9 +1,76 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
-     viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
-  <title id="title">OPTIC — Open Prototype Toward Integrated Cognition</title>
-  <desc id="desc">The complete approved three-dimensional chrome OPTIC wordmark and spiral-eye artwork, fitted without distortion.</desc>
-  <rect width="1600" height="900" fill="#000000" />
-  <image x="125" y="0" width="1350" height="900" preserveAspectRatio="xMidYMid meet"
-         href="branding/optic-logo-3d.webp" xlink:href="branding/optic-logo-3d.webp" />
-</svg>
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="banner-title banner-desc"><title id="banner-title">OPTIC — vector chrome banner</title><desc id="banner-desc">The OPTIC vector chrome spiral-eye logo and wordmark, centered on a black 16:9 background without distortion.</desc><rect x="0" y="0" width="1600" height="900" fill="#000000" /><svg x="125" y="0" width="1350" height="900" viewBox="0 0 1536 1024" preserveAspectRatio="xMidYMid meet"><defs>
+ <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#f9fcff" /><stop offset=".16" stop-color="#8f9eae" />
+  <stop offset=".30" stop-color="#ffffff" /><stop offset=".52" stop-color="#68798c" />
+  <stop offset=".75" stop-color="#f4f8fc" /><stop offset="1" stop-color="#526274" />
+ </linearGradient>
+ <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#182635" /><stop offset=".25" stop-color="#dce8f4" />
+  <stop offset=".5" stop-color="#526477" /><stop offset=".75" stop-color="#f4f8ff" />
+  <stop offset="1" stop-color="#101c2a" />
+ </linearGradient>
+ <linearGradient id="blue" x1="0" y1="0" x2="1" y2="0">
+  <stop offset="0" stop-color="#006bff" stop-opacity="0" />
+  <stop offset=".48" stop-color="#8bdcff" /><stop offset=".55" stop-color="#168bff" />
+  <stop offset="1" stop-color="#006bff" stop-opacity="0" />
+ </linearGradient>
+ <linearGradient id="letterChrome" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#f7fbff" /><stop offset=".17" stop-color="#8292a4" />
+  <stop offset=".34" stop-color="#ffffff" /><stop offset=".55" stop-color="#66788b" />
+  <stop offset=".76" stop-color="#eef4fb" /><stop offset="1" stop-color="#728397" />
+ </linearGradient>
+ <filter id="blueGlow" x="-40%" y="-40%" width="180%" height="180%">
+  <feGaussianBlur stdDeviation="8" result="b" />
+  <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+ </filter>
+</defs>
+
+<path d="M95 300 H1440 M80 875 H1450" stroke="url(#blue)" stroke-width="3" opacity=".8" filter="url(#blueGlow)" />
+<g transform="translate(350 38)"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M58 292 C165 160 295 82 432 80 C565 78 660 150 720 250" stroke="#07111d" stroke-width="66" transform="translate(0 10)" />
+<path d="M65 300 C164 418 282 495 414 500 C555 505 678 411 742 286" stroke="#07111d" stroke-width="70" transform="translate(0 10)" />
+<path d="M65 300 C158 205 260 145 365 145 C472 145 548 215 538 296 C529 373 458 420 382 398 C315 378 286 315 317 259 C340 218 388 204 432 224" stroke="#07111d" stroke-width="70" transform="translate(0 10)" />
+<path d="M58 292 C165 160 295 82 432 80 C565 78 660 150 720 250" stroke="url(#edge)" stroke-width="62" />
+<path d="M65 300 C164 418 282 495 414 500 C555 505 678 411 742 286" stroke="url(#edge)" stroke-width="66" />
+<path d="M65 300 C158 205 260 145 365 145 C472 145 548 215 538 296 C529 373 458 420 382 398 C315 378 286 315 317 259 C340 218 388 204 432 224" stroke="url(#edge)" stroke-width="66" />
+<path d="M58 292 C165 160 295 82 432 80 C565 78 660 150 720 250" stroke="url(#chrome)" stroke-width="48" />
+<path d="M65 300 C164 418 282 495 414 500 C555 505 678 411 742 286" stroke="url(#chrome)" stroke-width="52" />
+<path d="M65 300 C158 205 260 145 365 145 C472 145 548 215 538 296 C529 373 458 420 382 398 C315 378 286 315 317 259 C340 218 388 204 432 224" stroke="url(#chrome)" stroke-width="52" />
+<path d="M75 284 C180 160 302 95 433 94 C555 94 642 155 700 238" stroke="#fff" stroke-width="4" opacity=".82" />
+<path d="M78 320 C180 426 292 480 414 484 C548 488 660 405 727 296" stroke="#fff" stroke-width="4" opacity=".82" />
+<path d="M79 286 C171 205 267 162 365 162 C455 162 527 219 519 293" stroke="#fff" stroke-width="4" opacity=".82" />
+<path d="M48 300 C150 175 260 110 390 112" stroke="#168cff" stroke-width="5" opacity=".9" filter="url(#blueGlow)" />
+<path d="M170 472 C280 555 420 573 535 525" stroke="#168cff" stroke-width="5" opacity=".9" filter="url(#blueGlow)" />
+</g></g>
+
+<g transform="translate(248 690)" stroke-linejoin="round">
+ <g>
+  <path d="M70 0 H180 C225 0 250 28 250 68 V100 C250 143 224 170 180 170 H70 C26 170 0 143 0 100 V68 C0 28 26 0 70 0 Z M78 37 C58 37 48 48 48 69 V99 C48 120 58 133 78 133 H172 C192 133 202 120 202 99 V69 C202 48 192 37 172 37 Z" fill="#172433" transform="translate(0 10)" fill-rule="evenodd" />
+  <path d="M70 0 H180 C225 0 250 28 250 68 V100 C250 143 224 170 180 170 H70 C26 170 0 143 0 100 V68 C0 28 26 0 70 0 Z M78 37 C58 37 48 48 48 69 V99 C48 120 58 133 78 133 H172 C192 133 202 120 202 99 V69 C202 48 192 37 172 37 Z" fill="url(#letterChrome)" stroke="url(#edge)" stroke-width="5" fill-rule="evenodd" />
+  <path d="M70 4 H180 C219 4 245 29 245 68" fill="none" stroke="#fff" stroke-width="4" opacity=".8" />
+ </g>
+ <g transform="translate(278 0)">
+  <path d="M0 0 H170 C220 0 246 27 246 75 C246 122 219 148 170 148 H52 V170 H0 Z M52 42 V106 H164 C184 106 195 96 195 75 C195 54 184 42 164 42 Z" fill="#172433" transform="translate(0 10)" fill-rule="evenodd" />
+  <path d="M0 0 H170 C220 0 246 27 246 75 C246 122 219 148 170 148 H52 V170 H0 Z M52 42 V106 H164 C184 106 195 96 195 75 C195 54 184 42 164 42 Z" fill="url(#letterChrome)" stroke="url(#edge)" stroke-width="5" fill-rule="evenodd" />
+  <path d="M4 4 H170 C213 4 241 27 241 75" fill="none" stroke="#fff" stroke-width="4" opacity=".8" />
+ </g>
+ <g transform="translate(548 0)">
+  <path d="M0 0 H250 V43 H150 V170 H100 V43 H0 Z" fill="#172433" transform="translate(0 10)" />
+  <path d="M0 0 H250 V43 H150 V170 H100 V43 H0 Z" fill="url(#letterChrome)" stroke="url(#edge)" stroke-width="5" />
+  <path d="M5 4 H245" stroke="#fff" stroke-width="4" opacity=".8" />
+ </g>
+ <g transform="translate(830 0)">
+  <path d="M0 0 H52 V170 H0 Z" fill="#172433" transform="translate(0 10)" />
+  <path d="M0 0 H52 V170 H0 Z" fill="url(#letterChrome)" stroke="url(#edge)" stroke-width="5" />
+  <path d="M4 4 V166" stroke="#fff" stroke-width="3" opacity=".75" />
+ </g>
+ <g transform="translate(916 0)">
+  <path d="M76 0 H214 V43 H80 C58 43 48 54 48 75 V95 C48 116 58 127 80 127 H214 V170 H76 C27 170 0 143 0 95 V75 C0 27 27 0 76 0 Z" fill="#172433" transform="translate(0 10)" />
+  <path d="M76 0 H214 V43 H80 C58 43 48 54 48 75 V95 C48 116 58 127 80 127 H214 V170 H76 C27 170 0 143 0 95 V75 C0 27 27 0 76 0 Z" fill="url(#letterChrome)" stroke="url(#edge)" stroke-width="5" />
+  <path d="M77 4 H210" stroke="#fff" stroke-width="4" opacity=".8" />
+ </g>
+</g>
+
+<path d="M230 875 H1306" stroke="url(#blue)" stroke-width="6" opacity=".9" filter="url(#blueGlow)" />
+</svg></svg>
