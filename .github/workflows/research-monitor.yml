@@ -58,7 +58,7 @@ jobs:
             research-output/crossref/monitor-state.sqlite3
           key: optic-monitor-history-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Archive snapshots, change history, and offline dashboards
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: optic-research-${{ github.run_id }}
           path: research-output/
