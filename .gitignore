@@ -178,3 +178,22 @@ research-output/
 .optic-data/
 research-dashboard.html
 *.lock
+
+# OPTIC 0.5 runtime, research and build outputs
+.optic-data/
+research-output/
+research-agent.sqlite3
+monitor-state.sqlite3
+knowledge.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/

@@ -42,3 +42,13 @@ A high score means several configured phrases were found. It does not mean the p
 ## Failure handling
 
 Network errors, malformed XML, oversized responses, invalid snapshots, and GitHub API failures cause a non-zero command exit. The workflow run logs should be reviewed. GitHub notifications are delivered according to each maintainer’s repository watch and notification settings; the workflow itself does not send SMS, email, or push notifications outside GitHub. The monitor does not silently treat failed retrieval as an empty successful result.
+
+## OPTIC 0.5.0 source and change-history operations
+
+The `fetch` command accepts `arxiv`, `crossref`, `openalex`, and `semantic-scholar`. For Crossref/OpenAlex/Semantic Scholar, requests use the shared bounded read-only transport in `optic_research_common`. Set `OPENALEX_API_KEY`, `OPENALEX_MAILTO`, or `SEMANTIC_SCHOLAR_API_KEY` only when the corresponding provider requires them. Credentials are read from the process environment and are not written into the research snapshot.
+
+Each output directory receives `research.json`, an offline `index.html` dashboard where enabled, `changes.json`, and by default `monitor-state.sqlite3`. To keep history outside a disposable output directory, pass `--state-database /secure/path/monitor.sqlite3`. Use `--disable-tracking` only for a deliberate one-shot fetch. The database is durable state; back it up and restrict filesystem permissions. Its SQLite schema is versioned and unknown versions are rejected rather than overwritten.
+
+For scheduled workflows, restore and save the SQLite tracker between runs. The repository workflow uses an Actions cache with a unique run key and a restore prefix. The discovery job has read-only repository permission. A separate dependent publishing job receives `issues: write`, downloads the validated snapshots and creates deduplicated Issue notifications. If the artifact is missing or validation fails, publishing does not run.
+
+No network provider is required for unit tests. Use `pytest` parser/contract tests for routine development. Validate live provider behavior separately in a controlled environment and record the provider date, response status and any rate limits encountered.

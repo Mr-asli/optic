@@ -48,7 +48,6 @@ def test_snapshot_rejects_count_mismatch_and_unsafe_url(tmp_path: Path):
 
 def test_dashboard_rejects_unsafe_direct_input(tmp_path: Path):
     import pytest
-    from optic_research_monitor.models import ResearchItem
     bad = sample_item().to_dict()
     bad["url"] = "javascript:alert(1)"
     with pytest.raises(ValueError):

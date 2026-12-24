@@ -120,3 +120,19 @@ def test_duplicate_provenance_is_idempotent_across_consolidation_runs(tmp_path):
     loaded = store.load()
     assert len(loaded) == 1
     assert len(loaded[0].metadata["duplicate_provenance"]) == 1
+
+
+def test_legacy_memory_migration_rejects_source_destination_alias_without_modification(tmp_path):
+    import json
+    from optic_core.memory.migrations import migrate_json_memory
+
+    source = tmp_path / "legacy.json"
+    original = json.dumps({"schema_version": 1, "records": []})
+    source.write_text(original, encoding="utf-8")
+
+    class Destination:
+        path = source
+
+    with pytest.raises(PersistenceError, match="must be different files"):
+        migrate_json_memory(source, Destination())
+    assert source.read_text(encoding="utf-8") == original

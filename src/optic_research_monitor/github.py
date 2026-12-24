@@ -16,18 +16,48 @@ from .models import ResearchItem
 
 API = "https://api.github.com"
 
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects so the GitHub bearer token cannot cross origins."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
 class GitHubPublishError(RuntimeError):
     """Raised when the optional GitHub notification integration fails."""
 
 def _request(url: str, token: str, *, method: str = "GET", payload: dict[str, Any] | None = None, timeout: float = 20.0) -> dict[str, Any]:
-    body = json.dumps(payload).encode("utf-8") if payload is not None else None
+    if not isinstance(token, str) or not token.strip() or len(token) > 4_096 or "\r" in token or "\n" in token:
+        raise ValueError("a bounded GitHub token is required")
+    if not isinstance(url, str) or len(url) > 8_192:
+        raise ValueError("GitHub API URL must be bounded text")
+    parsed = urllib.parse.urlsplit(url)
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("GitHub API URL contains an invalid port") from exc
+    if parsed.scheme != "https" or parsed.hostname != "api.github.com" or port not in (None, 443):
+        raise ValueError("GitHub publisher is restricted to the official HTTPS API origin")
+    if parsed.username or parsed.password or parsed.fragment:
+        raise ValueError("GitHub API URL must not contain credentials or a fragment")
+    if method not in {"GET", "POST"}:
+        raise ValueError("unsupported GitHub API method")
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or not 0 < timeout <= 180:
+        raise ValueError("timeout must be greater than zero and at most 180 seconds")
+    try:
+        body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8") if payload is not None else None
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise ValueError("GitHub API payload must be finite JSON data") from exc
+    if body is not None and len(body) > 1_000_000:
+        raise ValueError("GitHub API request payload exceeded the 1 MB safety limit")
     request = urllib.request.Request(url, data=body, method=method, headers={
-        "Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}",
-        "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "OPTIC-Research-Monitor/0.2",
+        "Accept": "application/vnd.github+json", "Authorization": f"Bearer {token.strip()}",
+        "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "OPTIC-Research-Monitor/0.5.1",
         **({"Content-Type": "application/json"} if body is not None else {}),
     })
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        opener = urllib.request.build_opener(_NoRedirect)
+        with opener.open(request, timeout=float(timeout)) as response:
             raw = response.read(2_000_001)
         if len(raw) > 2_000_000:
             raise GitHubPublishError("GitHub API response exceeded the 2 MB safety limit")
@@ -35,8 +65,11 @@ def _request(url: str, token: str, *, method: str = "GET", payload: dict[str, An
         if not isinstance(result, dict):
             raise GitHubPublishError("GitHub API returned an unexpected JSON shape")
         return result
+    except urllib.error.HTTPError as exc:
+        # Includes 3xx rejected by _NoRedirect; never expose response bodies or credentials.
+        raise GitHubPublishError(f"GitHub API request was not accepted (HTTP {exc.code})") from exc
     except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, UnicodeError, json.JSONDecodeError, RecursionError) as exc:
-        raise GitHubPublishError(f"GitHub API request failed: {exc}") from exc
+        raise GitHubPublishError(f"GitHub API request failed ({type(exc).__name__})") from exc
 
 def _marker(item_id: str) -> str:
     versioned = re.fullmatch(r"(.+?)v\d+", item_id)

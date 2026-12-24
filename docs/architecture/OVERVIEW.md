@@ -2,88 +2,88 @@
 
 ## Purpose
 
-This document describes the implemented baseline and the intended direction. It distinguishes code that exists from architectural boundaries reserved for future work.
+This document describes the implemented 0.5.0 baseline and its trust boundaries. It distinguishes working, tested components from open research problems. OPTIC is an open engineering/research prototype, not a foundation model and not a claim that AGI has been achieved.
 
 ## System context
 
 ```text
-Human / Developer
-      |
-      +------------------------------+
-      |                              |
-      v                              v
-OPTIC Core                      Research Monitor
-  |                              |
-  +-- Contracts                  +-- ResearchSource protocol
-  +-- Runtime                    +-- arXiv + Crossref adapters
-  |    +-- ModelAdapter           +-- keyword triage
-  |         +-- Mock adapter      +-- versioned JSON snapshot
-  |                              +-- offline HTML dashboard
-  +-- Memory                     +-- optional GitHub Issue publisher
-       +-- Wake                         |
-       +-- Consolidation                v
-       +-- Dreaming                 Human review
+                            Human / Researcher
+                          review and authorization
+                                    |
+          +-------------------------+--------------------------+
+          |                         |                          |
+          v                         v                          v
+     OPTIC Core               Research Agent            Research Monitor
+          |                         |                          |
+   +------+-------+           +-----+------+             +-----+------+
+   | Runtime      |           | agenda     |             | schedule   |
+   | memory       |           | assessment |             | snapshots |
+   | knowledge    |           | own SQLite |             | change DB |
+   | discovery    |           +------------+             | dashboard |
+   | science      |                                      | Issues    |
+   | cognition    |             shared read-only         +------------+
+   | improvement  |<---------- source contracts ---------+------------+
+   +--------------+             optic_research_common
 ```
 
-The Research Monitor is a sibling utility, not a core subsystem. It has no import or runtime dependency on `optic_core` and receives no memory access.
+Research Agent and Research Monitor are separate applications with separate processing pipelines, persistence, CLI operations and side-effect policies. `optic_research_common` shares only bounded HTTP transport and normalized bibliography records; it does not merge or schedule their workflows. Neither research package imports `optic_core`.
 
 ## Dependency rules
 
-1. Contracts are dependency-light and provider-neutral.
-2. Runtime depends on contracts and an adapter protocol, not a vendor SDK.
-3. Adapters depend on contracts and translate external details at the boundary.
-4. Wake is transient and bounded; it does not write durable state.
-5. Consolidation owns explicit durable promotion and provenance.
-6. Dreaming emits candidate proposals only; it cannot call the store's save method.
-7. Research Monitor depends only on public metadata sources and local output paths.
-8. GitHub publishing is optional and has Issues-only permissions.
+1. Core contracts remain provider-neutral and validate/freeze nested metadata.
+2. Runtime depends on contracts and adapter/store abstractions, not a vendor SDK.
+3. Provider adapters translate external API behavior at the boundary.
+4. Wake is bounded working context; Consolidation owns explicit persistence; Dreaming emits unverified candidates.
+5. Knowledge records retain source/document/evidence/result provenance and version history.
+6. Discovery stages are explicit and cannot silently promote candidate hypotheses.
+7. Science modules use explicit units and bounded formulas; they do not imply full domain simulation.
+8. Cognition primitives expose deterministic behavior and heuristic status.
+9. Improvement candidates require measurable evidence and human authorization before capability registry promotion.
+10. Research Monitor and Research Agent share only read-only source transport/records; their task responsibilities remain independent.
+11. GitHub notification publishing is isolated from read-only discovery and only creates Issues.
 
 ## Implemented modules
 
 | Module | Current behavior | Known boundary |
 |---|---|---|
-| `optic_core.contracts` | Typed immutable request/result/memory/proposal records | Contracts will evolve; versioning is not yet required for persisted core records beyond store schema v1 |
-| `optic_core.config` | Validates environment configuration | Does not auto-load `.env` or remote configuration |
-| `optic_core.runtime` | Composition root wires settings, Wake, store, consolidation, dreaming, and one adapter into a runtime | No tools, streaming, retries, cancellation, or planning |
-| `optic_core.adapters` | Protocol plus deterministic mock | No production provider integration |
-| `optic_core.memory.wake` | Thread-safe bounded transient queue by count and characters | No learned relevance or automatic promotion |
-| `optic_core.memory.consolidation` | JSON compatibility store plus transactional SQLite/WAL store; provenance-preserving merge is atomic across processes on SQLite | No semantic conflict resolution or automatic backup policy |
-| `optic_core.memory.retrieval` | Deterministic lexical index plus optional host-injected hybrid embedding ranking | No bundled embedding model, vector persistence, or calibrated semantic quality |
-| `optic_core.memory.dreaming` | Candidate proposals from shared explicit tags | Heuristic association only, not learning or insight |
-| `optic_core.agent` | Bounded synchronous plan/act/observe loop with strict actions and explicit tool approvals | No durable checkpoints, cancellation, sandboxing, or long-horizon reasoning |
-| `optic_core.evaluation` | Deterministic phrase-presence smoke checks | Not a cognitive capability benchmark |
-| `optic_core.observability` | Optional JSON log formatter and safe default setup | Host applications still own log retention and access |
-| `optic_research_monitor` | arXiv/Crossref retrieval, keyword triage, snapshots, dashboard, optional issue publisher | No semantic paper analysis or code execution |
-| `optic_research_agent` | Independent project-profile research agenda, read-only arXiv adapter, evidence triage, SQLite persistence, human review | No validated scientific reasoning, full-text verification, or project mutation |
+| `optic_core.contracts` | Typed task/model/result/memory/proposal contracts; recursively frozen JSON metadata | Not a formal cognitive theory |
+| `optic_core.config` | Validates runtime and provider settings including Ollama/OpenAI-compatible selection and SQLite/JSON backend choice | No `.env` auto-loading or secret manager |
+| `optic_core.runtime` | Composition root for explicit provider and SQLite-default memory; one-time checksum-based JSON import | No resumable agent checkpoints or streaming |
+| `optic_core.adapters.ollama` | Native non-streaming `/api/chat`, model listing, health check, bounded timeout/request/response handling | Live deployment availability and model-specific behavior remain deployment checks |
+| `optic_core.memory` | Wake, Consolidation, Dreaming, JSON compatibility, SQLite/WAL, non-destructive migration and lexical/injected-hybrid retrieval | No bundled embeddings, vector persistence or semantic contradiction engine |
+| `optic_core.knowledge` | Ten typed scientific record types, versioned SQLite, digest and foreign-key validation, explicit evidence-gated status transitions | Not truth verification or automated peer review |
+| `optic_core.discovery` | Eight-stage workflow and structured stage reports; conservative question reformulation; safe expression grammar; experiment-result integration | Does not run experiments or provide free-form semantic scientific discovery |
+| `optic_core.science` | SI-oriented units and bounded tested primitives across six domains | Not comprehensive simulators, solvers or domain theories |
+| `optic_core.cognition` | Observation normalization, candidate world facts, conflict preservation, rule inference, planning, heuristic review, feedback ledger, exact-feature abstraction and allow-listed operators | Not learned or human-like cognition |
+| `optic_core.improvement` | Evidence-gated candidate evaluation, human approval, versioned capability records and rollback pointer | Does not execute untrusted candidate code or rewrite production source |
+| `optic_research_common` | HTTPS allow-listed metadata transport for Crossref, OpenAlex and Semantic Scholar with bounded retries/responses | Read-only bibliographic transport, not research policy |
+| `optic_research_monitor` | arXiv/Crossref/OpenAlex/Semantic Scholar ingestion, transparent keyword triage, JSON/HTML snapshots, SQLite change history and optional Issue publishing | No scientific validation or full-text analysis |
+| `optic_research_agent` | Own project profile/query agenda, candidate assessment, SQLite evidence store and human review across four sources | Does not import Monitor/Core, execute documents or mutate the project |
+| `optic_core.evaluation` | Deterministic phrase-presence smoke checks | Not a general intelligence benchmark |
 
-## Execution lifecycle
+## Runtime lifecycle
 
-`Orchestrator.execute(TaskRequest)` checks the prompt/context character budget, builds a `ModelRequest`, invokes the adapter once, and returns a `TaskResult`. Adapter exceptions are logged by exception type at the application boundary, while the public result contains a generic message so provider exception text and credentials are not accidentally exposed to callers.
+`Orchestrator.execute(TaskRequest)` bounds prompt/context characters, builds a `ModelRequest`, invokes the configured adapter once and returns a terminal `TaskResult`. Adapter exception details are normalized at the boundary; credentials and provider response bodies are not returned as public error text. Automatic retries are intentionally absent for model generation requests because idempotency is not established.
 
-Automatic retries are intentionally absent. A retry can duplicate billable or stateful provider operations unless idempotency semantics are explicitly defined by an adapter.
+`create_runtime()` selects the configured adapter only when `OPTIC_MODEL_PROVIDER` is explicit. With no provider it fails configuration rather than silently selecting a fake model. SQLite is the default memory backend; JSON remains an explicit compatibility backend. If the legacy JSON snapshot exists, a bounded, checksum-tracked import merges it into SQLite once and preserves the original file.
 
-## Memory lifecycle
+## Knowledge and discovery lifecycle
 
-- Wake accepts a record into a bounded deque (64 items and 24,000 characters by default) and evicts oldest entries when limits are exceeded. The orchestrator can read a Wake snapshot when one is explicitly injected.
-- Consolidation reads existing records, deduplicates by record ID and normalized content digest, and retains duplicate-source provenance. JSON remains an atomic replacement compatibility store. SQLite adds a transactional merge (`BEGIN IMMEDIATE`) so concurrent consolidators serialize across processes; default bounds are 100,000 records and 250 million content characters.
-- Dreaming compares explicit tags across at most 256 input records and returns at most 20 candidate hypotheses by default. The caller must review and separately decide whether any source records should be consolidated.
+The knowledge store is separate from episodic memory. Source and Document records precede Claims and Evidence; ResearchQuestions precede Hypotheses; Experiments precede ExperimentResults. Relationship, ScientificModel and other status changes require explicit review methods with provenance checks. The discovery pipeline performs eight named stages and returns an audit report even when stages contain gaps.
 
-The baseline does not automatically transfer Wake records into Consolidation or Dreaming results into durable memory. Hybrid retrieval combines lexical rank with a host-injected embedder; embedding generation is not bundled, and no vector index is persisted.
+The built-in hypothesis reformulator only handles a few explicit syntactic question patterns. Mathematical formalization validates syntax using a safe AST grammar; it does not prove a theorem or execute arbitrary expressions. The pipeline does not run experiments. Only actual, stored ExperimentResult records can influence tested/supported/contested/validated/rejected status.
 
 ## Persistence and compatibility
 
-Research Monitor snapshots and the JSON memory store use schema version 1. JSON writes use a same-directory temporary file, flush/fsync, then `os.replace`. SQLite memory and research databases use explicit schema-version metadata, WAL journaling, full synchronous durability, bounded records, and transaction boundaries. SQLite consolidation serializes writers; JSON remains intended for a single writer.
-
-Any future schema change must include a migration plan, compatibility tests, and rollback guidance before release.
+Runtime memory JSON and SQLite retain their existing schema contracts; new scientific knowledge and research-monitor tracking databases each have independent schema version metadata. SQLite stores use foreign keys, transactions, WAL, full synchronous durability, bounded records and integrity checks. Any schema change needs an explicit migration plan, compatibility tests, and rollback guidance.
 
 ## Future extension points
 
-- Production `ModelAdapter` implementations with bounded timeouts, authentication isolation, capability declarations, and contract tests.
-- Pluggable persistent stores behind an explicit repository protocol.
-- Durable embedding/vector-index lifecycle, measured relevance calibration, semantic conflict review, backup/restore, and forgetting policies.
-- M3 checkpoints, cancellation, isolated tool processes, idempotency, and comparative long-horizon evaluations.
-- Retrieval and evaluation interfaces with measured relevance and provenance.
-- Additional read-only `ResearchSource` adapters.
-- Semantic research triage only when its model, cost, privacy, failure, and evaluation behavior are documented.
+- Durable resumable agent checkpoints, cancellation and safe process isolation.
+- Empirical embedding selection, vector-index persistence and calibrated retrieval.
+- Deeper full-text scientific reconstruction and validated domain-specific hypothesis generation.
+- Domain-specific solvers and independently validated computational models.
+- Calibrated perception/world models, learned reasoning and transfer evaluation.
+- Sandboxed, independently reviewed candidate execution and deployment workflows.
 
-These are extension points, not implemented features.
+These are not claimed as implemented.

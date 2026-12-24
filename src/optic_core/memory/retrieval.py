@@ -90,7 +90,8 @@ class HybridMemoryRetriever:
         if any(isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x) for x in (*left, *right)):
             raise ValueError("embeddings must contain finite numeric values")
         dot = sum(a * b for a, b in zip(left, right))
-        norm_l = math.sqrt(sum(a * a for a in left)); norm_r = math.sqrt(sum(b * b for b in right))
+        norm_l = math.sqrt(sum(a * a for a in left))
+        norm_r = math.sqrt(sum(b * b for b in right))
         return 0.0 if norm_l == 0 or norm_r == 0 else dot / (norm_l * norm_r)
 
     def search(self, query: str, *, limit: int = 5) -> list[MemoryMatch]:

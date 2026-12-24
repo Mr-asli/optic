@@ -6,11 +6,47 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import StrEnum
 from typing import Any, Mapping
+from types import MappingProxyType
 import hashlib
+import json
+import math
 
 from .errors import ContractError
 
 MAX_MODEL_RESPONSE_CHARS = 2_000_000
+MAX_METADATA_CHARS = 1_000_000
+
+
+def _freeze_json(value: Any) -> Any:
+    """Validate JSON-compatible data and recursively detach it from caller mutation."""
+    try:
+        encoded = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise ContractError("metadata must contain finite JSON-compatible values") from exc
+    if len(encoded) > MAX_METADATA_CHARS:
+        raise ContractError("metadata exceeds the configured size limit")
+    def freeze(item: Any) -> Any:
+        if isinstance(item, dict):
+            if any(not isinstance(key, str) for key in item):
+                raise ContractError("metadata object keys must be strings")
+            return MappingProxyType({key: freeze(nested) for key, nested in item.items()})
+        if isinstance(item, list):
+            return tuple(freeze(nested) for nested in item)
+        if isinstance(item, float) and not math.isfinite(item):
+            raise ContractError("metadata numbers must be finite")
+        if item is None or isinstance(item, (str, int, float, bool)):
+            return item
+        raise ContractError("metadata contains an unsupported value")
+    return freeze(value)
+
+
+def json_compatible(value: Any) -> Any:
+    """Return ordinary mutable JSON values from recursively immutable contract data."""
+    if isinstance(value, Mapping):
+        return {key: json_compatible(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [json_compatible(item) for item in value]
+    return value
 
 
 def utc_now() -> str:
@@ -40,6 +76,7 @@ class TaskRequest:
             raise ContractError("context entries must be strings")
         if not isinstance(self.metadata, Mapping) or any(not isinstance(key, str) for key in self.metadata):
             raise ContractError("task metadata must be a string-keyed mapping")
+        object.__setattr__(self, "metadata", _freeze_json(dict(self.metadata)))
         if isinstance(self.context, list):
             object.__setattr__(self, "context", tuple(self.context))
 
@@ -60,6 +97,7 @@ class ModelRequest:
             raise ContractError("model request context entries must be strings")
         if not isinstance(self.metadata, Mapping) or any(not isinstance(key, str) for key in self.metadata):
             raise ContractError("model request metadata must be a string-keyed mapping")
+        object.__setattr__(self, "metadata", _freeze_json(dict(self.metadata)))
         if isinstance(self.context, list):
             object.__setattr__(self, "context", tuple(self.context))
 
@@ -86,6 +124,8 @@ class ModelResponse:
             raise ContractError("usage values must be non-negative integers")
         if not isinstance(self.metadata, Mapping) or any(not isinstance(key, str) for key in self.metadata):
             raise ContractError("model response metadata must be a string-keyed mapping")
+        object.__setattr__(self, "usage", _freeze_json(dict(self.usage)))
+        object.__setattr__(self, "metadata", _freeze_json(dict(self.metadata)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +157,7 @@ class MemoryRecord:
             raise ContractError("memory metadata must be a string-keyed mapping")
         if isinstance(self.tags, list):
             object.__setattr__(self, "tags", tuple(self.tags))
+        object.__setattr__(self, "metadata", _freeze_json(dict(self.metadata)))
 
     @property
     def content_digest(self) -> str:

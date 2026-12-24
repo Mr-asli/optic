@@ -9,7 +9,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Iterable
 
-from ..contracts import MemoryRecord
+from ..contracts import MemoryRecord, json_compatible
 from ..errors import PersistenceError
 from .consolidation import _merge_records
 
@@ -105,7 +105,7 @@ class SQLiteMemoryStore:
                         VALUES(?,?,?,?,?,?,?)""", [
                         (r.record_id, r.content, r.source, r.created_at,
                          json.dumps(list(r.tags), ensure_ascii=False, allow_nan=False),
-                         json.dumps(dict(r.metadata), ensure_ascii=False, allow_nan=False), r.content_digest)
+                         json.dumps(json_compatible(r.metadata), ensure_ascii=False, allow_nan=False), r.content_digest)
                         for r in items
                     ])
                     db.commit()
@@ -133,7 +133,7 @@ class SQLiteMemoryStore:
                         VALUES(?,?,?,?,?,?,?)""", [
                         (r.record_id, r.content, r.source, r.created_at,
                          json.dumps(list(r.tags), ensure_ascii=False, allow_nan=False),
-                         json.dumps(dict(r.metadata), ensure_ascii=False, allow_nan=False), r.content_digest)
+                         json.dumps(json_compatible(r.metadata), ensure_ascii=False, allow_nan=False), r.content_digest)
                         for r in merged
                     ])
                     db.commit()
@@ -150,3 +150,46 @@ class SQLiteMemoryStore:
             return rows == [("ok",)]
         except sqlite3.Error as exc:
             raise PersistenceError("SQLite integrity check failed to execute") from exc
+
+    def import_legacy_json(self, records: Iterable[MemoryRecord], source_digest: str) -> bool:
+        """Import one JSON-store snapshot once without deleting or rewriting the source file."""
+        import re
+        if not isinstance(source_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", source_digest):
+            raise ValueError("source_digest must be a lowercase SHA-256 hex digest")
+        incoming = self._materialize(records)
+        with self._lock:
+            try:
+                with closing(self._connect()) as db, db:
+                    db.execute("BEGIN IMMEDIATE")
+                    marker = db.execute(
+                        "SELECT value FROM optic_memory_meta WHERE key='legacy_json_sha256'"
+                    ).fetchone()
+                    if marker is not None and marker[0] == source_digest:
+                        return False
+                    rows = db.execute(
+                        "SELECT record_id,content,source,created_at,tags_json,metadata_json "
+                        "FROM optic_memories ORDER BY rowid"
+                    ).fetchall()
+                    current = [self._row_to_record(row) for row in rows]
+                    merged = _merge_records(current, incoming, max(1, len(incoming)))
+                    self._materialize(merged)
+                    db.execute("DELETE FROM optic_memories")
+                    db.executemany(
+                        """INSERT INTO optic_memories
+                        (record_id,content,source,created_at,tags_json,metadata_json,content_digest)
+                        VALUES(?,?,?,?,?,?,?)""",
+                        [(r.record_id, r.content, r.source, r.created_at,
+                          json.dumps(list(r.tags), ensure_ascii=False, allow_nan=False),
+                          json.dumps(json_compatible(r.metadata), ensure_ascii=False, allow_nan=False),
+                          r.content_digest) for r in merged],
+                    )
+                    db.execute(
+                        "INSERT INTO optic_memory_meta(key,value) VALUES('legacy_json_sha256',?) "
+                        "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (source_digest,)
+                    )
+                    db.commit()
+                    return True
+            except PersistenceError:
+                raise
+            except (sqlite3.Error, TypeError, ValueError, OSError, RecursionError) as exc:
+                raise PersistenceError("Could not safely import legacy JSON memory") from exc

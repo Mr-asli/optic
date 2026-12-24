@@ -7,16 +7,18 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 concurrency:
   group: optic-research-monitor
   cancel-in-progress: false
 
 jobs:
-  discover-and-notify:
+  discover:
+    name: Read-only discovery and snapshot validation
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -25,6 +27,15 @@ jobs:
           cache: pip
       - name: Install OPTIC
         run: python -m pip install .
+      - name: Restore monitoring history
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            research-output/arxiv/monitor-state.sqlite3
+            research-output/crossref/monitor-state.sqlite3
+          key: optic-monitor-history-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            optic-monitor-history-
       - name: Fetch arXiv metadata
         run: >-
           optic-research fetch --source arxiv
@@ -39,13 +50,43 @@ jobs:
         run: |
           optic-research validate research-output/arxiv/research.json
           optic-research validate research-output/crossref/research.json
-      - name: Archive snapshots and offline dashboards
+      - name: Save monitoring history
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            research-output/arxiv/monitor-state.sqlite3
+            research-output/crossref/monitor-state.sqlite3
+          key: optic-monitor-history-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Archive snapshots, change history, and offline dashboards
         uses: actions/upload-artifact@v4
         with:
           name: optic-research-${{ github.run_id }}
           path: research-output/
           if-no-files-found: error
           retention-days: 30
+
+  publish:
+    name: Human-review notification publishing
+    needs: discover
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install OPTIC
+        run: python -m pip install .
+      - name: Download validated research snapshots
+        uses: actions/download-artifact@v4
+        with:
+          name: optic-research-${{ github.run_id }}
+          path: research-output
       - name: Publish deduplicated arXiv signals
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

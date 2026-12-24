@@ -36,3 +36,19 @@ def test_model_response_rejects_oversized_content():
     from optic_core.contracts import MAX_MODEL_RESPONSE_CHARS
     with pytest.raises(ContractError):
         ModelResponse(content="x" * (MAX_MODEL_RESPONSE_CHARS + 1), provider="mock", model="mock")
+
+
+def test_contract_metadata_is_recursively_immutable_and_detached():
+    original = {"nested": {"items": ["a", "b"]}}
+    task = TaskRequest("immutable", "prompt", metadata=original)
+    original["nested"]["items"].append("c")
+    assert task.metadata["nested"]["items"] == ("a", "b")
+    with pytest.raises(TypeError):
+        task.metadata["nested"]["changed"] = True
+    with pytest.raises(AttributeError):
+        task.metadata["nested"]["items"].append("d")
+
+
+def test_contract_metadata_rejects_non_finite_numbers():
+    with pytest.raises(ContractError):
+        MemoryRecord("m", "fact", "test", metadata={"score": float("nan")})

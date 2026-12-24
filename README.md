@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo.svg" alt="OPTIC vector silver eye emblem" width="180" /></p>
+<p align="center"><img src="assets/branding/optic-logo-3d.webp" alt="OPTIC polished chrome spiral-eye logo with electric-blue light" width="760" /></p>
 
 <h1 align="center">OPTIC</h1>
 <p align="center"><strong>Open Prototype Toward Integrated Cognition</strong><br />An abstraction-first research and engineering program toward increasingly general cognition.</p>
@@ -21,24 +21,24 @@ OPTIC is not a foundation model and does not claim to be AGI. Software infrastru
 
 ## What exists in this release
 
-This repository contains working engineering foundations and bounded experiments, not a completed cognitive architecture:
+OPTIC v0.5.2 is a branding-consistency patch on the v0.5.1 engineering release. This release expands OPTIC from the v0.4.0 runtime and independent research utilities into a tested, modular scientific and cognitive engineering baseline. It is still a prototype: its new modules provide bounded, inspectable behavior, not a complete theory of cognition or a general-intelligence claim.
 
 | Area | Implemented baseline | Not claimed |
 |---|---|---|
-| Core contracts | Typed task, model, result, memory, and proposal contracts | A complete cognitive theory |
-| Runtime | Provider-neutral orchestrator, deterministic mock, optional OpenAI-compatible adapter | Universal provider compatibility or autonomous agency |
-| Agent runtime (M3) | Bounded plan/act/observe loop, strict action validation, allow-listed tools, approval gates, bounded failures, and optional append-only SQLite execution journal | General reasoning, automatic checkpoint/replay, safe arbitrary tool use, or autonomous agency |
-| Memory retrieval (M2) | Lexical retrieval plus hybrid ranking through an injected embedding backend | Calibrated semantic understanding or a bundled embedding model |
-| Durable memory (M2) | Atomic JSON compatibility store and transactional SQLite/WAL store with cross-process consolidation | Learned memory, semantic contradiction resolution, or automatic memory promotion |
-| Wake memory | Bounded transient working context | Human-like working memory |
-| Consolidation | Deduplicating, provenance-preserving JSON compatibility and transactional SQLite persistence | Learned semantic consolidation |
-| Dreaming | Bounded tag-overlap candidate generation | Autonomous insight or verified knowledge |
-| Evaluation | Deterministic phrase-presence smoke checks | A cognitive-capability or AGI benchmark |
-| Research Monitor | arXiv and Crossref metadata retrieval, transparent keyword triage, JSON/HTML reports, optional GitHub Issue notifications | Scientific validation or autonomous project modification |
-| Independent Research Agent | Standalone arXiv research workflow, project-question query planning, evidence triage, SQLite history, and human review | Validated scientific reasoning, full-text verification, code execution, or autonomous repository changes |
-| Engineering | Tests, CI, packaging, security boundaries, and development documentation | Production readiness for every future milestone |
+| Core contracts | Deeply immutable JSON-compatible request, response and memory metadata | Complete formal cognitive semantics |
+| Runtime and memory | SQLite-backed default runtime, retained JSON compatibility, non-destructive JSON-to-SQLite migration | Resumable execution checkpoints or automatic long-term learning |
+| Model adapters | Deterministic mock, OpenAI-compatible adapter, native Ollama `/api/chat` adapter with timeouts, response bounds and model listing | Live compatibility with every Ollama deployment or every OpenAI-compatible endpoint |
+| Bounded agent runtime | Strict actions, host allow-list, approval gates, bounded context/output and SQLite audit journal | Safe arbitrary-code execution, hard in-process tool cancellation or replayable recovery |
+| Scientific knowledge | Typed Source, Document, Claim, Evidence, Hypothesis, Experiment, ExperimentResult, ScientificModel, Relationship and ResearchQuestion records; versioned SQLite and evidence-gated status transitions | Automatic truth verification or evidence quality inferred from metadata alone |
+| Discovery engine | Eight-stage workflow with source-linked artifacts, safe mathematical syntax checks, experiment/result linking and audit reports | Autonomous scientific discovery, experimental execution or semantic paper comprehension |
+| Scientific domains | Tested SI units and bounded computation primitives for neuroscience, physics, mathematics, electromagnetism, molecular biology and complexity | Full-scale scientific simulators or complete domain theories |
+| Cognition | Observation intake, provenance-aware world facts, contradiction retention, rule-based inference, dependency planning, heuristic metacognition, feedback ledger and allow-listed operators | Human-like cognition, model training, consciousness or AGI |
+| Constructive improvement | Baseline/candidate evaluation, repetition/generalization/robustness/security/compatibility gates, human-approved capability versioning and rollback references | Autonomous production self-modification or execution of untrusted generated code |
+| Research Monitor | arXiv, Crossref, OpenAlex and Semantic Scholar metadata adapters, keyword triage, JSON/HTML snapshots, durable SQLite change history and optional Issue publishing | Scientific-quality assessment, full-text verification or code execution |
+| Independent Research Agent | Its own search/assessment/store/review lifecycle over arXiv, Crossref, OpenAlex and Semantic Scholar | Merged Monitor responsibilities, validated scientific reasoning or repository mutation |
+| Engineering | Automated tests, packaging, security boundaries, CI, architecture and subsystem documentation | Production qualification for every deployment or external provider |
 
-The baseline deliberately implements only behavior that can be tested honestly. The OpenAI-compatible adapter is optional and requires testing against the selected endpoint. Hybrid retrieval requires a host-supplied embedder; it does not download models. M2 has a stronger storage/retrieval baseline, while calibrated semantic memory remains open. M3 is a bounded synchronous agent runtime, not long-horizon autonomous cognition.
+External services remain optional and read-only at the research-source boundary. Automated tests validate parsers, contracts, failure paths and deterministic behavior; they do not prove that a live provider is reachable from every environment. The Ollama adapter is implemented, but a live Ollama server was not available in the build environment for an end-to-end model invocation. No AGI capability is claimed.
 
 ## Architecture
 
@@ -48,14 +48,17 @@ The intended dependency direction is inward toward stable contracts:
 
 - **Contracts** define provider-neutral requests, responses, task outcomes, memory records, and proposals.
 - **Runtime** coordinates a task through an adapter without owning provider-specific details.
-- **Adapters** translate external model services into the stable model contract. A deterministic mock is included; no commercial provider is bundled.
+- **Adapters** translate provider APIs into the stable model contract. A deterministic mock, OpenAI-compatible adapter, and native Ollama adapter are included.
 - **Wake** holds bounded transient context.
 - **Consolidation** validates, deduplicates, preserves provenance, and persists explicitly supplied records.
 - **Dreaming** creates candidate associations only. It cannot promote candidates to durable facts.
 - **Evaluation** and tests measure observable behavior and regressions.
-- **Research Monitor** and **Research Agent** are independent utilities. Neither imports `optic_core`; the agent has its own project profile, source protocol, assessment workflow, and review database.
+- **Scientific knowledge and discovery** are separate from source ingestion. Claims, evidence, hypotheses, experiments and results are versioned and retain provenance.
+- **Research Monitor** and **Research Agent** keep independent task lifecycles and stores. They share only read-only source transport and normalized bibliography contracts through `optic_research_common`; the Agent does not import Monitor or Core.
 
 See [Architecture overview](docs/architecture/OVERVIEW.md), [contracts](docs/architecture/CONTRACTS.md), [architecture decisions](docs/decisions/), and the [branding guide](assets/branding/README.md).
+
+New subsystem guides: [scientific knowledge](docs/knowledge/SCHEMA.md), [discovery pipeline](docs/discovery/PIPELINE.md), [scientific domains](docs/science/DOMAINS.md), [cognitive baseline](docs/cognition/BASELINE.md), [controlled improvement](docs/improvement/WORKFLOW.md), and [Ollama adapter](docs/providers/OLLAMA.md).
 
 ## Three-state memory boundary
 
@@ -67,16 +70,16 @@ These are distinct responsibilities, not interchangeable storage tiers. The incl
 
 ## Independent Research Intelligence
 
-The Research Monitor is intended to be OPTIC's external research radar while remaining outside the cognitive runtime. It currently monitors scholarly metadata from arXiv and Crossref, not general news feeds or full-text publications.
+The Research Monitor is OPTIC's scheduled research radar and remains outside the cognitive runtime. The Research Agent performs project-scoped retrieval and evidence triage. Their workflows, stores, CLIs and responsibilities remain independent.
 
-- Retrieves public arXiv and Crossref metadata over HTTPS.
-- Applies explainable phrase matching and shows matched terms.
-- Produces portable, versioned JSON and a self-contained offline HTML dashboard.
-- Can run daily through GitHub Actions and create deduplicated research Issues using the workflow token.
-- Does not download or execute papers, repositories, notebooks, or code.
-- Does not edit files, settings, branches, commits, pull requests, or cognitive memory.
+- Both can retrieve public metadata from arXiv, Crossref, OpenAlex and Semantic Scholar.
+- Source transport is bounded by HTTPS host allow-lists, response-size caps, timeouts, transient retry limits and normalized errors.
+- The Monitor applies explainable keyword triage, produces portable versioned JSON and an offline HTML dashboard, and records new/updated metadata in a durable SQLite change-history database.
+- The Agent stores candidates, transparent relevance assessments and human review decisions in its own SQLite database.
+- The Monitor may create GitHub Issues only when explicitly configured; workflow permissions separate read-only discovery from notification publishing.
+- Neither workflow downloads or executes papers, notebooks, repositories or retrieved code, and neither changes cognitive memory or source files.
 
-**Important:** the Research Monitor keyword score and the standalone agent baseline are triage signals, not scientific-quality, novelty, truth, or AGI-impact scores. The agent can plan searches from project open questions, persist assessments, and record human decisions; it cannot edit source code or execute downloaded content. Human review is required before a finding influences design. See [Research Monitor architecture](docs/research-monitor/ARCHITECTURE.md), [operations](docs/research-monitor/OPERATIONS.md), and [Research Agent guide](docs/research-agent/USAGE.md).
+Monitor relevance and Agent relevance are triage signals, not scientific-quality, novelty, truth or AGI-impact scores. Abstracts and metadata can be incomplete or incorrect. Human review is required before a finding influences design. See [Research Monitor architecture](docs/research-monitor/ARCHITECTURE.md), [operations](docs/research-monitor/OPERATIONS.md), and [Research Agent guide](docs/research-agent/USAGE.md).
 
 ## Quick start
 
@@ -128,13 +131,15 @@ print(result.status, result.response.content if result.response else result.erro
 
 An optional `SQLiteAgentJournal` records bounded audit events without storing prompts, secrets, tool arguments, or tool output. It is an audit trail, not a resumable checkpoint system.
 
-The mock adapter is for tests and architecture development only. An optional OpenAI-compatible adapter is available for compatible endpoints. It requires HTTPS for remote hosts, accepts `OPTIC_MODEL_API_KEY`, bounds timeout and response size, and normalizes provider failures. Validate exact endpoint compatibility before production use.
+The mock adapter is for tests and architecture development only. Provider selection is explicit. For native Ollama, set `OPTIC_MODEL_PROVIDER=ollama`, `OPTIC_MODEL_NAME`, and optionally `OPTIC_MODEL_BASE_URL` (default `http://127.0.0.1:11434`). The adapter uses the non-streaming native `/api/chat` contract, validates the response, bounds payload size and timeout, exposes model listing and returns normalized usage/timing metadata. HTTPS is required for remote Ollama endpoints; an Ollama Cloud key is sent only to `ollama.com`. For OpenAI-compatible services, select `OPTIC_MODEL_PROVIDER=openai-compatible`, provide `OPTIC_MODEL_BASE_URL`, and set `OPTIC_MODEL_API_KEY` as appropriate. Validate the selected provider in its real deployment before production use.
 
 ### Run the Research Monitor
 
 ```bash
 optic-research fetch --source arxiv --config config/research.toml --output-dir research-output/arxiv
 optic-research fetch --source crossref --config config/research.toml --output-dir research-output/crossref
+optic-research fetch --source openalex --query "memory consolidation" --output-dir research-output/openalex
+optic-research fetch --source semantic-scholar --query "memory consolidation" --output-dir research-output/semantic-scholar
 optic-research validate research-output/arxiv/research.json
 optic-research dashboard research-output/arxiv/research.json --output research-output/arxiv/review.html
 ```
@@ -147,7 +152,8 @@ Create a project profile JSON file (see `examples/research-agent-profile.json`),
 
 ```bash
 optic-research-agent run --profile examples/research-agent-profile.json \
-  --database research-agent.sqlite3 --query "memory consolidation and long-horizon reasoning"
+  --database research-agent.sqlite3 --source arxiv --query "memory consolidation and long-horizon reasoning"
+# Or choose --source crossref, openalex, or semantic-scholar.
 optic-research-agent list --database research-agent.sqlite3
 optic-research-agent review --database research-agent.sqlite3 --item-id ARXIV_ID --status accepted
 ```
@@ -182,14 +188,22 @@ The publisher creates Issues only. It never changes source files, branches, comm
 ├── docs/
 │   ├── architecture/        # System boundaries and public contracts
 │   ├── decisions/           # Architecture Decision Records (ADRs)
-│   ├── development/         # Testing, release, and contributor operations
-│   ├── research-monitor/    # Source, notification, and dashboard design
+│   ├── cognition/           # Cognitive component baseline and limitations
+│   ├── development/         # Testing, release, and validation evidence
+│   ├── discovery/           # Eight-stage scientific discovery pipeline
+│   ├── improvement/         # Controlled capability-evaluation workflow
+│   ├── knowledge/           # Scientific records, evidence, and provenance
+│   ├── providers/           # Model-provider adapter contracts and Ollama
 │   ├── research-agent/      # Independent research agent design and use
+│   ├── research-monitor/    # Source, notification, and dashboard design
+│   ├── science/             # Bounded foundations for six scientific domains
 │   └── security/            # Threat model and trust boundaries
 ├── examples/                # Explicitly illustrative research snapshot/dashboard
 ├── src/
-│   ├── optic_core/          # Contracts, runtime, adapters, memory baseline
-│   └── optic_research_monitor/ # Independent read-only research utility
+│   ├── optic_core/          # Runtime, memory, knowledge, discovery, science, cognition
+│   ├── optic_research_common/ # Shared read-only source transport and normalized records
+│   ├── optic_research_agent/ # Independent research agenda, assessment and review workflow
+│   └── optic_research_monitor/ # Independent scheduled monitoring and change tracking
 ├── tests/                   # Deterministic unit and boundary tests
 ├── pyproject.toml
 ├── ROADMAP.md
@@ -205,7 +219,7 @@ The publisher creates Issues only. It never changes source files, branches, comm
 - **M4 — Adaptive cognition:** research-dependent persistence, adaptation, and longitudinal evaluation.
 - **M5 — Generality evaluation:** cross-domain, transfer, and long-horizon evaluation; no assumed AGI outcome.
 
-See [ROADMAP.md](ROADMAP.md) and the [0.4.0 validation report](docs/development/VALIDATION-REPORT-0.4.0.md). A milestone is not complete because folders or code exist: it needs working behavior, tests, acceptance evidence, documented limitations, and reproducibility.
+See [ROADMAP.md](ROADMAP.md), the [0.5.1 independent audit report](docs/audit/SECOND-PASS-AUDIT-0.5.1.md), the [file-by-file classification register](docs/audit/FILE-CLASSIFICATION-0.5.1.md), the [0.5.1 validation report](docs/development/VALIDATION-REPORT-0.5.1.md), the [0.5.0 validation report](docs/development/VALIDATION-REPORT-0.5.0.md), and the [0.4.0 baseline report](docs/development/VALIDATION-REPORT-0.4.0.md). A milestone is not complete because folders or code exist: it needs working behavior, tests, acceptance evidence, documented limitations, and reproducibility.
 
 ## Engineering principles
 

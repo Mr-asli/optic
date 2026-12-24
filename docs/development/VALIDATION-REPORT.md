@@ -1,23 +1,9 @@
-# Validation report — 0.3.0
+# Current Validation Report
 
-## Local automated evidence
+The current release's final whole-project integrity and branding review is maintained in
+[FINAL-WHOLE-PROJECT-REVIEW-0.5.2.md](FINAL-WHOLE-PROJECT-REVIEW-0.5.2.md).
 
-- Python test suite: 62 tests passed in the authoring environment.
-- Tests include deterministic mock runtime, provider-adapter HTTP response normalization (mocked transport), response-size rejection, lexical retrieval, agent finish behavior, explicit approval gates, and unknown-tool rejection.
-- No live provider API request was made.
-- No live GitHub publishing or scheduled workflow run was performed.
-- Ruff and Mypy were not installed in the authoring environment; their checks remain required in CI.
-- Cross-platform behavior on Android/Termux, Windows, and all supported Python versions has not been independently exercised here.
-
-## Interpretation
-
-These results demonstrate that the tested local code paths pass. They do not establish production readiness, security certification, cognitive capability, or AGI. M3 remains experimental and incomplete; M4 and M5 remain research-dependent and not implemented.
-
-## Reproduction
-
-```bash
-python -m pip install -e ".[dev]"
-python -m pytest -q
-ruff check src tests
-mypy src/optic_core
-```
+Historical evidence remains versioned and immutable, including the
+[0.5.1 independent second-pass report](VALIDATION-REPORT-0.5.1.md),
+[0.5.0 release report](VALIDATION-REPORT-0.5.0.md), and
+[0.4.0 baseline report](VALIDATION-REPORT-0.4.0.md).

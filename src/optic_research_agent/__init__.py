@@ -5,3 +5,5 @@ from .models import Assessment, ProjectProfile, ResearchAnalyst, ResearchItem, R
 from .store import ResearchStore
 
 __all__ = ["ArxivSource", "ResearchAgent", "Assessment", "ProjectProfile", "ResearchAnalyst", "ResearchItem", "ResearchSource", "ResearchStore"]
+
+__version__ = "0.5.2"

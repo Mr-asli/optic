@@ -1,46 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 600" role="img" aria-labelledby="t d">
-<title id="t">OPTIC — Open Prototype Toward Integrated Cognition</title><desc id="d">Silver vector eye emblem and OPTIC wordmark on a dark field.</desc>
-<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#080b10"/><stop offset="1" stop-color="#171e29"/></linearGradient><linearGradient id="type" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#8995a3"/></linearGradient></defs>
-<rect width="1600" height="600" fill="url(#bg)"/>
-<svg x="150" y="38" width="520" height="520" viewBox="0 0 512 512">
-<title id="title">OPTIC — sculpted silver eye</title>
-<desc id="desc">A dimensional, polished-metal eye emblem drawn entirely with vector paths.</desc>
-<defs>
- <linearGradient id="silver" x1="0" y1="0" x2="0.15" y2="1">
-  <stop offset="0" stop-color="#fff"/><stop offset=".16" stop-color="#aeb8c3"/><stop offset=".31" stop-color="#f8fbff"/>
-  <stop offset=".48" stop-color="#59636f"/><stop offset=".64" stop-color="#e9eef4"/><stop offset=".82" stop-color="#8c98a5"/><stop offset="1" stop-color="#fdfefe"/>
- </linearGradient>
- <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="#65717e"/><stop offset="1" stop-color="#f4f7fa"/></linearGradient>
- <radialGradient id="orb" cx="34%" cy="24%" r="78%"><stop stop-color="#fff"/><stop offset=".24" stop-color="#e9edf2"/><stop offset=".55" stop-color="#8d98a5"/><stop offset=".78" stop-color="#f8fafc"/><stop offset="1" stop-color="#626d79"/></radialGradient>
- <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
- <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
-</defs>
-<!-- restrained cast shadow -->
-<g fill="#000" opacity=".55" filter="url(#shadow)" transform="translate(0 7)">
- <path d="M45 253 C91 236 91 223 105 187 C133 113 195 69 256 69 C328 69 391 119 432 229 C399 161 336 106 256 106 C190 106 143 145 124 201 C113 235 91 244 45 253Z"/>
- <path d="M57 267 C101 293 111 341 157 375 C187 397 221 411 256 411 C331 411 391 365 438 267 C405 342 340 390 256 390 C185 390 126 348 92 294Z"/>
-</g>
-<!-- outer upper shell -->
-<path d="M45 253 C91 236 91 223 105 187 C133 113 195 69 256 69 C328 69 391 119 432 229 C399 161 336 106 256 106 C190 106 143 145 124 201 C113 235 91 244 45 253Z" fill="url(#silver)" stroke="#f8fbff" stroke-width="2.2" stroke-linejoin="round"/>
-<path d="M51 248 C96 231 100 218 113 187 C140 123 194 82 256 78 C326 78 385 125 420 207" fill="none" stroke="url(#shine)" stroke-width="3.4" stroke-linecap="round"/>
-<path d="M58 253 C100 241 110 231 126 196 C150 145 199 112 256 111 C326 111 379 151 413 211" fill="none" stroke="#3d4650" stroke-opacity=".8" stroke-width="2"/>
-<!-- upper inner lid -->
-<path d="M118 256 C158 207 205 179 256 179 C307 179 354 207 394 256 C350 222 306 207 256 207 C206 207 162 222 118 256Z" fill="url(#silver)" stroke="#f8fbff" stroke-width="2"/>
-<path d="M132 248 C174 211 214 190 256 190 C298 190 338 211 380 248" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="2.5" stroke-linecap="round"/>
-<!-- lower inner lid -->
-<path d="M127 282 C169 320 211 337 256 337 C301 337 343 320 385 282 C348 331 306 357 256 357 C206 357 164 331 127 282Z" fill="url(#silver)" stroke="#f8fbff" stroke-width="2"/>
-<path d="M145 292 C183 323 220 342 256 342 C292 342 329 323 367 292" fill="none" stroke="#46515e" stroke-opacity=".8" stroke-width="2"/>
-<!-- lower outer shell -->
-<path d="M58 267 C101 293 111 341 157 375 C187 397 221 411 256 411 C331 411 391 365 438 267 C405 342 340 390 256 390 C185 390 126 348 92 294Z" fill="url(#silver)" stroke="#f8fbff" stroke-width="2.2" stroke-linejoin="round"/>
-<path d="M83 286 C120 343 176 395 256 397 C328 397 385 358 422 292" fill="none" stroke="url(#shine)" stroke-width="3" stroke-linecap="round"/>
-<path d="M94 302 C130 356 185 382 256 382 C323 382 374 350 405 306" fill="none" stroke="#45505c" stroke-opacity=".8" stroke-width="2"/>
-<!-- central optical core -->
-<path d="M256 210 C285 210 307 231 307 256 C307 284 285 305 256 305 C228 305 205 284 205 256 C205 231 228 210 256 210Z" fill="#202832" opacity=".75" transform="translate(0 4)"/>
-<path d="M256 205 C283 205 304 227 304 255 C304 283 283 304 256 304 C229 304 208 283 208 255 C208 227 229 205 256 205Z" fill="url(#orb)" stroke="#fff" stroke-width="2.6"/>
-<path d="M224 235 C232 219 246 213 259 213" fill="none" stroke="#fff" stroke-opacity=".95" stroke-width="4" stroke-linecap="round"/>
-<path d="M218 264 C222 284 238 297 256 298" fill="none" stroke="#65717d" stroke-opacity=".7" stroke-width="2"/>
-</svg>
-<text x="760" y="285" fill="url(#type)" font-family="Inter,Arial,sans-serif" font-size="116" font-weight="700" letter-spacing="14">OPTIC</text>
-<path d="M765 324H1370" stroke="#8995a3" stroke-opacity=".55"/>
-<text x="765" y="382" fill="#c4ccd5" font-family="Inter,Arial,sans-serif" font-size="27" letter-spacing="2">OPEN PROTOTYPE TOWARD INTEGRATED COGNITION</text>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">OPTIC — Open Prototype Toward Integrated Cognition</title>
+  <desc id="desc">The complete approved three-dimensional chrome OPTIC wordmark and spiral-eye artwork, fitted without distortion.</desc>
+  <rect width="1600" height="900" fill="#000000" />
+  <image x="125" y="0" width="1350" height="900" preserveAspectRatio="xMidYMid meet"
+         href="branding/optic-logo-3d.webp" xlink:href="branding/optic-logo-3d.webp" />
 </svg>

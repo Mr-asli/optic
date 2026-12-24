@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from .arxiv import ArxivSource
 from .engine import ResearchAgent
 from .models import ProjectProfile
 from .store import ResearchStore
+from .sources import CrossrefResearchSource, OpenAlexResearchSource, SemanticScholarResearchSource
 
 
 def _profile(path: Path) -> ProjectProfile:
@@ -35,6 +37,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--profile", type=Path, required=True)
     run.add_argument("--database", type=Path, required=True)
     run.add_argument("--query", required=True)
+    run.add_argument("--source", choices=("arxiv", "crossref", "openalex", "semantic-scholar"), default="arxiv")
+    run.add_argument("--timeout", type=float, default=20.0)
     run.add_argument("--limit", type=int, default=20)
     review = sub.add_parser("review", help="record a human review decision")
     review.add_argument("--database", type=Path, required=True)
@@ -49,7 +53,21 @@ def main(argv: list[str] | None = None) -> int:
         store = ResearchStore(args.database)
         if args.command == "run":
             profile = _profile(args.profile)
-            agent = ResearchAgent(profile, [ArxivSource()], store, max_items_per_source=args.limit)
+            if isinstance(args.limit, bool) or not 1 <= args.limit <= 50:
+                raise ValueError("--limit must be between 1 and 50")
+            if not 0.1 <= args.timeout <= 180:
+                raise ValueError("--timeout must be between 0.1 and 180 seconds")
+            if args.source == "crossref":
+                source = CrossrefResearchSource(mailto=None, timeout=args.timeout)
+            elif args.source == "openalex":
+                source = OpenAlexResearchSource(api_key=os.environ.get("OPENALEX_API_KEY"),
+                                                mailto=os.environ.get("OPENALEX_MAILTO"), timeout=args.timeout)
+            elif args.source == "semantic-scholar":
+                source = SemanticScholarResearchSource(api_key=os.environ.get("SEMANTIC_SCHOLAR_API_KEY"),
+                                                       timeout=args.timeout)
+            else:
+                source = ArxivSource(timeout=args.timeout)
+            agent = ResearchAgent(profile, [source], store, max_items_per_source=args.limit)
             results = agent.run(args.query)
             print(json.dumps([{"id": x.item.item_id, "title": x.item.title, "url": x.item.url,
                 "relevance": x.relevance, "matched_topics": x.matched_topics,

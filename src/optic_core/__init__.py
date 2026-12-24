@@ -11,3 +11,5 @@ __all__ = [
     "ModelRequest", "ModelResponse", "TaskRequest", "TaskResult", "TaskStatus",
     "LexicalMemoryIndex", "MemoryMatch", "ToolRegistry", "ToolSpec",
 ]
+
+__version__ = "0.5.2"

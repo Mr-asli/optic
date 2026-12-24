@@ -52,15 +52,15 @@ def test_orchestrator_preserves_explicit_context_before_older_wake_context():
     assert seen["context"] == ("explicit",)
 
 
-def test_runtime_factory_wires_components_without_writing_files(tmp_path):
+def test_runtime_factory_uses_sqlite_store_by_default(tmp_path):
     from optic_core.config import Settings
     from optic_core.runtime import create_runtime
 
     settings = Settings(data_dir=tmp_path, max_wake_items=3, max_context_chars=512)
     components = create_runtime(MockModelAdapter(), settings)
     assert components.orchestrator.wake_memory is components.wake_memory
-    assert components.memory_store.path == tmp_path / "memory.json"
+    assert components.memory_store.path == tmp_path / "memory.sqlite3"
     assert components.wake_memory.max_items == 3
-    assert not (tmp_path / "memory.json").exists()
+    assert (tmp_path / "memory.sqlite3").exists()
     result = components.orchestrator.execute(TaskRequest("factory", "hello"))
     assert result.status is TaskStatus.SUCCEEDED

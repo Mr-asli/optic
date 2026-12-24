@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "optic-research-monitor"
-version = "0.4.0"
-description = "Model-agnostic cognitive foundations and independent research intelligence utilities for OPTIC."
+version = "0.5.2"
+description = "Model-agnostic cognition, evidence-aware scientific knowledge, discovery workflows, and independent research intelligence for OPTIC."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 authors = [{ name = "OPTIC contributors" }]
 
-keywords = ["cognition", "AGI research", "memory architecture", "research monitoring", "model-agnostic"]
+keywords = ["cognition", "scientific knowledge", "scientific discovery", "memory architecture", "research monitoring", "model-agnostic"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Environment :: Console",
@@ -40,6 +40,7 @@ optic-research = "optic_research_monitor.cli:main"
 optic-research-agent = "optic_research_agent.cli:main"
 
 [tool.setuptools.packages.find]
+include = ["optic_core*", "optic_research_agent*", "optic_research_monitor*", "optic_research_common*"]
 where = ["src"]
 
 [tool.pytest.ini_options]

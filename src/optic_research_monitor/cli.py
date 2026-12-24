@@ -13,9 +13,13 @@ from .arxiv import score_relevance
 from .errors import ResearchSourceError
 from .sources.arxiv import ArxivSource
 from .sources.crossref import CrossrefSource
+from .sources.openalex import OpenAlexSource
+from .sources.semantic_scholar import SemanticScholarSource
 from .dashboard import render_dashboard
 from .github import GitHubPublishError, publish_snapshot
 from .storage import load_snapshot, save_snapshot
+from .tracking import ResearchChangeTracker
+from optic_research_common.http import ResearchHTTPError
 
 DEFAULT_QUERY = "(all:agent OR all:memory OR all:reasoning)"
 DEFAULT_KEYWORDS = ["memory consolidation", "long-term memory", "continual learning", "agent memory",
@@ -38,8 +42,8 @@ def _load_config(path: Path | None) -> dict:
     section = payload.get("research", {})
     if not isinstance(section, dict):
         raise ValueError("research configuration section must be a table")
-    if "source" in section and (not isinstance(section["source"], str) or section["source"] not in {"arxiv", "crossref"}):
-        raise ValueError("research.source must be arxiv or crossref")
+    if "source" in section and (not isinstance(section["source"], str) or section["source"] not in {"arxiv", "crossref", "openalex", "semantic-scholar"}):
+        raise ValueError("research.source must be arxiv, crossref, openalex, or semantic-scholar")
     if "crossref_query" in section and (not isinstance(section["crossref_query"], str) or not section["crossref_query"].strip()):
         raise ValueError("research.crossref_query must be non-empty text")
     if "query" in section and (not isinstance(section["query"], str) or not section["query"].strip()):
@@ -62,12 +66,14 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     fetch = commands.add_parser("fetch", help="Fetch metadata from the selected source and create JSON + HTML outputs")
     fetch.add_argument("--config", type=Path)
-    fetch.add_argument("--source", choices=("arxiv", "crossref"))
+    fetch.add_argument("--source", choices=("arxiv", "crossref", "openalex", "semantic-scholar"))
     fetch.add_argument("--query")
     fetch.add_argument("--max-results", type=int)
     fetch.add_argument("--timeout", type=float)
     fetch.add_argument("--pause", type=float, default=0.0)
     fetch.add_argument("--output-dir", type=Path, default=Path("research-output"))
+    fetch.add_argument("--state-database", type=Path, help="SQLite database for durable change detection")
+    fetch.add_argument("--disable-tracking", action="store_true", help="do not persist record history")
     fetch.add_argument("--keywords", nargs="*")
     dashboard = commands.add_parser("dashboard", help="Render a dashboard from an existing snapshot")
     dashboard.add_argument("snapshot", type=Path)
@@ -89,18 +95,40 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "fetch":
             config = _load_config(args.config)
             source_name = args.source or config.get("source", "arxiv")
-            query_default = config.get("crossref_query", DEFAULT_CROSSREF_QUERY) if source_name == "crossref" else config.get("query", DEFAULT_QUERY)
+            query_default = (config.get("crossref_query", DEFAULT_CROSSREF_QUERY)
+                             if source_name in {"crossref", "openalex", "semantic-scholar"}
+                             else config.get("query", DEFAULT_QUERY))
             query = args.query if args.query is not None else query_default
             max_results = args.max_results if args.max_results is not None else config.get("max_results", 30)
             timeout = args.timeout if args.timeout is not None else config.get("request_timeout_seconds", 20.0)
             keywords = args.keywords if args.keywords is not None else config.get("keywords", DEFAULT_KEYWORDS)
             score_relevance([], keywords)  # Validate scoring configuration before making a network request.
-            source = CrossrefSource() if source_name == "crossref" else ArxivSource()
+            if source_name == "crossref":
+                source = CrossrefSource()
+            elif source_name == "openalex":
+                source = OpenAlexSource(api_key=os.environ.get("OPENALEX_API_KEY"),
+                                        mailto=os.environ.get("OPENALEX_MAILTO"))
+            elif source_name == "semantic-scholar":
+                source = SemanticScholarSource(api_key=os.environ.get("SEMANTIC_SCHOLAR_API_KEY"))
+            else:
+                source = ArxivSource()
             records = score_relevance(source.fetch(query, max_results, timeout=timeout, pause=args.pause), keywords)
+            events = []
+            if not args.disable_tracking:
+                state_db = args.state_database or (args.output_dir / "monitor-state.sqlite3")
+                events = ResearchChangeTracker(state_db).observe(records)
+                (args.output_dir).mkdir(parents=True, exist_ok=True)
+                (args.output_dir / "changes.json").write_text(
+                    json.dumps([event.to_dict() for event in events], ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8")
             json_path = save_snapshot(records, args.output_dir / "research.json", query=query, source=source.name)
             snapshot = load_snapshot(json_path)
             html_path = render_dashboard(snapshot, args.output_dir / "index.html")
             print(f"Fetched {len(records)} records from {source.name}.")
+            if not args.disable_tracking:
+                counts = {kind: sum(event.change_type == kind for event in events) for kind in ("new", "updated")}
+                print(f"Tracked changes: {counts['new']} new, {counts['updated']} updated.")
+                print(f"Changes: {(args.output_dir / 'changes.json').resolve()}")
             print(f"JSON: {json_path.resolve()}")
             print(f"Dashboard: {html_path.resolve()}")
             return 0
@@ -122,7 +150,7 @@ def main(argv: list[str] | None = None) -> int:
                                        min_score=min_score, max_issues=max_issues, timeout=timeout)
             print(f"Published {result['created']} issue(s); skipped {result['skipped_duplicates']} duplicate(s).")
             return 0
-    except (OSError, ValueError, ResearchSourceError, GitHubPublishError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, ResearchSourceError, ResearchHTTPError, RuntimeError, GitHubPublishError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     return 1

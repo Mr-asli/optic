@@ -255,3 +255,164 @@ def test_agent_rejects_duplicate_json_action_keys():
     result = BoundedAgent(DuplicateAdapter(), ToolRegistry()).run("goal")
     assert result.status == "failed"
     assert "Planner execution failed" in result.answer
+
+
+def test_runtime_imports_existing_json_memory_once_without_deleting_source(tmp_path):
+    import hashlib
+    from optic_core.config import Settings
+    from optic_core.contracts import MemoryRecord
+    from optic_core.memory.consolidation import JsonMemoryStore
+    from optic_core.runtime import create_runtime
+    from optic_core.adapters.mock import MockModelAdapter
+
+    data_dir = tmp_path / "data"
+    legacy = data_dir / "memory.json"
+    record = MemoryRecord("legacy-1", "preserve this record", "legacy", metadata={"nested": {"ok": True}})
+    JsonMemoryStore(legacy).save([record])
+    original_hash = hashlib.sha256(legacy.read_bytes()).hexdigest()
+    runtime = create_runtime(MockModelAdapter(), Settings(data_dir=data_dir))
+    assert [r.record_id for r in runtime.memory_store.load()] == ["legacy-1"]
+    assert hashlib.sha256(legacy.read_bytes()).hexdigest() == original_hash
+    assert runtime.memory_store.load()[0].metadata["nested"]["ok"] is True
+    runtime2 = create_runtime(MockModelAdapter(), Settings(data_dir=data_dir))
+    assert [r.record_id for r in runtime2.memory_store.load()] == ["legacy-1"]
+
+
+def test_research_item_metadata_is_recursively_immutable_and_detached():
+    from optic_research_agent.models import ResearchItem
+
+    original = {"categories": ["neuroscience"], "provider": {"record": "abc"}}
+    item = ResearchItem(
+        item_id="paper-1", title="A paper", abstract="Abstract", url="https://example.org/paper",
+        source="OpenAlex", metadata=original,
+    )
+    original["categories"].append("tampered")
+    original["provider"]["record"] = "changed"
+    assert item.metadata["categories"] == ("neuroscience",)
+    assert item.metadata["provider"]["record"] == "abc"
+    with pytest.raises(TypeError):
+        item.metadata["provider"]["record"] = "mutated"
+    with pytest.raises(AttributeError):
+        item.metadata["categories"].append("mutated")
+
+
+def test_research_item_rejects_non_string_metadata_keys_and_invalid_publication_date():
+    from optic_research_agent.models import ResearchItem
+
+    with pytest.raises(ValueError, match="metadata"):
+        ResearchItem(item_id="paper-2", title="A", abstract="", url="https://example.org",
+                     source="Crossref", metadata={1: "not allowed"})
+    with pytest.raises(ValueError, match="published_at"):
+        ResearchItem(item_id="paper-3", title="A", abstract="", url="https://example.org",
+                     source="Crossref", published_at=None)
+
+
+def test_agent_source_preserves_shared_provider_metadata(monkeypatch):
+    from optic_research_agent.sources import CrossrefResearchSource
+    from optic_research_common.models import ResearchRecord
+
+    class Provider:
+        def search(self, query, *, limit=20):
+            return [ResearchRecord(
+                record_id="doi:10.1234/example", title="Paper", abstract="Abstract",
+                authors=("Author",), published_at="2025-01-01", updated_at="2025-02-01",
+                url="https://doi.org/10.1234/example", source="Crossref",
+                categories=("biology",), doi="10.1234/example",
+            )]
+
+    source = CrossrefResearchSource()
+    source.provider = Provider()
+    item = source.search("biology")[0]
+    assert item.metadata["categories"] == ("biology",)
+    assert item.metadata["doi"] == "10.1234/example"
+    assert item.metadata["updated_at"] == "2025-02-01"
+
+
+def test_research_store_persists_recursively_immutable_metadata(tmp_path):
+    from optic_research_agent.models import Assessment, ResearchItem
+    from optic_research_agent.store import ResearchStore
+
+    item = ResearchItem(
+        item_id="paper-store-1", title="Paper", abstract="Abstract",
+        url="https://example.org/paper-store-1", source="OpenAlex",
+        metadata={"categories": ["biology"], "provider": {"doi": "10.1234/optic"}},
+    )
+    assessment = Assessment(
+        item=item, relevance=0.8, matched_topics=("biology",), summary="Relevant.",
+        potential_impact="Potential.",
+    )
+    store = ResearchStore(tmp_path / "research.sqlite3")
+    store.upsert(assessment)
+    saved = store.list_assessments()[0]["item"]["metadata"]
+    assert saved == {"categories": ["biology"], "provider": {"doi": "10.1234/optic"}}
+
+
+def test_research_agent_reviews_are_append_only_and_auditable(tmp_path: Path):
+    item = ResearchItem("review-1", "Agent planning", "Agent planning methods", "https://example.org/review-1", "fake")
+    store = ResearchStore(tmp_path / "reviews.sqlite3")
+    ResearchAgent(profile(), [FakeSource([item])], store).run("agent planning")
+
+    store.set_status("review-1", "accepted", reviewer="human-reviewer", rationale="Evidence was reviewed.")
+    store.set_status("review-1", "deferred", reviewer="second-reviewer", rationale="Await independent replication.")
+
+    history = store.list_review_history("review-1")
+    assert [entry["to_status"] for entry in history] == ["deferred", "accepted"]
+    assert history[0]["from_status"] == "accepted"
+    assert history[0]["reviewer"] == "second-reviewer"
+    assert history[0]["rationale"] == "Await independent replication."
+    assert history[1]["reviewer"] == "human-reviewer"
+    assert store.list_assessments()[0]["status"] == "deferred"
+
+
+def test_research_agent_review_validation_and_idempotency(tmp_path: Path):
+    item = ResearchItem("review-2", "Agent planning", "Agent planning methods", "https://example.org/review-2", "fake")
+    store = ResearchStore(tmp_path / "reviews.sqlite3")
+    ResearchAgent(profile(), [FakeSource([item])], store).run("agent planning")
+
+    with pytest.raises(ValueError):
+        store.set_status("review-2", ["accepted"])
+    with pytest.raises(ValueError):
+        store.set_status("review-2", "accepted", reviewer=" ")
+    store.set_status("review-2", "accepted", reviewer="reviewer", rationale="Reviewed.")
+    store.set_status("review-2", "accepted", reviewer="reviewer-2", rationale="Same status.")
+    assert len(store.list_review_history("review-2")) == 1
+
+
+def test_research_store_schema_v1_upgrade_preserves_existing_items(tmp_path: Path):
+    import json
+    import sqlite3
+    from optic_research_agent.models import Assessment
+    from optic_research_agent.store import ResearchStore
+
+    path = tmp_path / "research-v1.sqlite3"
+    item = ResearchItem("legacy-review", "Legacy", "Abstract", "https://example.org/legacy", "fake")
+    assessment = Assessment(item, 0.3, (), "Summary", "Impact")
+    payload = json.dumps({"item_id": item.item_id, "title": item.title, "abstract": item.abstract,
+                         "url": item.url, "source": item.source, "published_at": item.published_at,
+                         "authors": list(item.authors), "metadata": {}}, ensure_ascii=False)
+    score = json.dumps({"relevance": assessment.relevance, "matched_topics": [], "summary": assessment.summary,
+                        "potential_impact": assessment.potential_impact, "risks": [],
+                        "suggested_experiments": [], "confidence": assessment.confidence,
+                        "created_at": assessment.created_at}, ensure_ascii=False)
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE research_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        db.execute("INSERT INTO research_meta VALUES('schema_version','1')")
+        db.execute("""CREATE TABLE research_items (item_id TEXT PRIMARY KEY, payload TEXT NOT NULL,
+                    assessment TEXT NOT NULL, status TEXT NOT NULL, updated_at TEXT NOT NULL)""")
+        db.execute("INSERT INTO research_items VALUES(?,?,?,?,?)",
+                   (item.item_id, payload, score, "accepted", assessment.created_at))
+
+    store = ResearchStore(path)
+    assert store.list_assessments()[0]["status"] == "accepted"
+    assert store.list_review_history("legacy-review") == []
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT value FROM research_meta WHERE key='schema_version'").fetchone()[0] == "2"
+
+
+def test_monitor_research_item_enforces_bounded_external_fields():
+    from optic_research_monitor.models import ResearchItem as MonitorResearchItem
+
+    with pytest.raises(ValueError, match="summary"):
+        MonitorResearchItem("id", "title", "x" * 100_001, [], "", "", "https://example.org")
+    with pytest.raises(ValueError, match="authors"):
+        MonitorResearchItem("id", "title", "summary", ["author"] * 101, "", "", "https://example.org")

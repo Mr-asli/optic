@@ -52,3 +52,43 @@ def test_publisher_fails_closed_when_deduplication_search_shape_is_invalid(monke
     from optic_research_monitor.github import GitHubPublishError
     with pytest.raises(GitHubPublishError):
         publish_snapshot(snapshot, repository="owner/repo", token="test-token")
+
+
+def test_github_request_uses_no_redirect_and_never_forwards_bearer_token(monkeypatch):
+    import urllib.error
+    from email.message import Message
+    import pytest
+    from optic_research_monitor.github import GitHubPublishError, _NoRedirect, _request
+
+    redirect = _NoRedirect().redirect_request(
+        None, None, 302, "Found", Message(), "https://attacker.example/collect",
+    )
+    assert redirect is None
+
+    captured = {}
+    class FakeOpener:
+        def open(self, request, timeout):
+            captured["url"] = request.full_url
+            captured["authorization"] = request.get_header("Authorization")
+            captured["timeout"] = timeout
+            headers = Message()
+            headers["Location"] = "https://attacker.example/collect"
+            raise urllib.error.HTTPError(request.full_url, 302, "Found", headers, None)
+
+    def fake_build_opener(handler):
+        assert handler is _NoRedirect
+        return FakeOpener()
+
+    monkeypatch.setattr("optic_research_monitor.github.urllib.request.build_opener", fake_build_opener)
+    with pytest.raises(GitHubPublishError, match="HTTP 302"):
+        _request("https://api.github.com/repos/owner/repo/issues", "sensitive-token")
+    assert captured["authorization"] == "Bearer sensitive-token"
+    assert captured["url"].startswith("https://api.github.com/")
+
+
+def test_github_request_rejects_non_api_origins_before_sending_token():
+    import pytest
+    from optic_research_monitor.github import _request
+
+    with pytest.raises(ValueError, match="official HTTPS API origin"):
+        _request("https://attacker.example/collect", "sensitive-token")

@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 from typing import Iterable, Protocol
 
-from ..contracts import MemoryRecord
+from ..contracts import MemoryRecord, json_compatible
 from ..errors import PersistenceError
 
 
@@ -88,7 +88,7 @@ class JsonMemoryStore:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             payload = {"schema_version": self.SCHEMA_VERSION, "records": [
                 {"record_id": r.record_id, "content": r.content, "source": r.source,
-                 "created_at": r.created_at, "tags": list(r.tags), "metadata": dict(r.metadata)}
+                 "created_at": r.created_at, "tags": list(r.tags), "metadata": json_compatible(r.metadata)}
                 for r in materialized
             ]}
             encoded = (json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
@@ -139,11 +139,13 @@ def _merge_records(current: list[MemoryRecord], incoming: Iterable[MemoryRecord]
     for index, record in enumerate(accepted):
         id_to_index[record.record_id] = index
         digest_to_index[record.content_digest] = index
-        provenance = record.metadata.get("duplicate_provenance", [])
-        if not isinstance(provenance, list):
+        provenance = record.metadata.get("duplicate_provenance", ())
+        if not isinstance(provenance, (list, tuple)):
             raise PersistenceError("stored duplicate provenance must be an array")
         for entry in provenance:
-            if not isinstance(entry, dict) or not isinstance(entry.get("record_id"), str):
+            if not hasattr(entry, "get"):
+                raise PersistenceError("stored duplicate provenance entry is invalid")
+            if not isinstance(entry.get("record_id"), str):
                 raise PersistenceError("stored duplicate provenance entry is invalid")
             prior = id_to_index.get(entry["record_id"])
             if prior is not None and prior != index:
@@ -165,7 +167,7 @@ def _merge_records(current: list[MemoryRecord], incoming: Iterable[MemoryRecord]
                 if existing.source != record.source:
                     raise PersistenceError(f"record ID conflict: {record.record_id!r} already refers to a different source")
             else:
-                metadata = dict(existing.metadata)
+                metadata = json_compatible(existing.metadata)
                 provenance = metadata.get("duplicate_provenance", [])
                 if not isinstance(provenance, list):
                     raise PersistenceError("stored duplicate provenance must be an array")
@@ -174,7 +176,7 @@ def _merge_records(current: list[MemoryRecord], incoming: Iterable[MemoryRecord]
                     raise PersistenceError(f"record ID conflict: {record.record_id!r} already refers to a different source")
                 if not matching:
                     provenance.append({"record_id": record.record_id, "source": record.source,
-                        "created_at": record.created_at, "tags": list(record.tags), "metadata": dict(record.metadata)})
+                        "created_at": record.created_at, "tags": list(record.tags), "metadata": json_compatible(record.metadata)})
                     metadata["duplicate_provenance"] = provenance
                     accepted[existing_id_index] = MemoryRecord(existing.record_id, existing.content, existing.source,
                         existing.created_at, existing.tags, metadata)
@@ -182,7 +184,7 @@ def _merge_records(current: list[MemoryRecord], incoming: Iterable[MemoryRecord]
         duplicate_index = digest_to_index.get(record.content_digest)
         if duplicate_index is not None:
             canonical = accepted[duplicate_index]
-            metadata = dict(canonical.metadata)
+            metadata = json_compatible(canonical.metadata)
             provenance = metadata.get("duplicate_provenance", [])
             if not isinstance(provenance, list):
                 raise PersistenceError("stored duplicate provenance must be an array")
@@ -192,7 +194,7 @@ def _merge_records(current: list[MemoryRecord], incoming: Iterable[MemoryRecord]
                     raise PersistenceError(f"record ID conflict: {record.record_id!r} already refers to a different source")
             else:
                 provenance.append({"record_id": record.record_id, "source": record.source,
-                    "created_at": record.created_at, "tags": list(record.tags), "metadata": dict(record.metadata)})
+                    "created_at": record.created_at, "tags": list(record.tags), "metadata": json_compatible(record.metadata)})
             metadata["duplicate_provenance"] = provenance
             accepted[duplicate_index] = MemoryRecord(canonical.record_id, canonical.content, canonical.source,
                 canonical.created_at, canonical.tags, metadata)

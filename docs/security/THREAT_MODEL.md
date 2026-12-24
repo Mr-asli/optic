@@ -39,3 +39,41 @@
 - Rotate any exposed secret immediately; deleting it from a later commit is insufficient.
 - Do not execute downloaded papers, notebooks, repositories, or generated code.
 - Report security vulnerabilities privately as described in `SECURITY.md`.
+
+## OPTIC 0.5.x additional boundaries
+
+### Ollama and provider endpoints
+
+The Ollama adapter uses the native non-streaming API, validates JSON response structure, bounds request bytes, response bytes and timeout, and does not retry generation calls. Remote endpoints require HTTPS. An optional Ollama Cloud key is attached only for the official `ollama.com` host; other custom HTTPS endpoints are unauthenticated by this adapter and must be protected by the deployment. The OpenAI-compatible adapter likewise requires HTTPS for remote endpoints and bounds request/response sizes. A provider endpoint is a trusted configuration input; operators must not point it at an untrusted service.
+
+### Scholarly metadata ingestion
+
+`optic_research_common` requests are restricted to the approved Crossref, OpenAlex and Semantic Scholar HTTPS hostnames. Redirects are not followed. Requests use bounded timeouts, response size caps and limited retries for transient responses; API keys are held only in process configuration and are never added to snapshots. Research content is untrusted data. No adapter executes embedded code or instructions. The arXiv adapter uses its source-specific parser and the same untrusted-data policy.
+
+### Scientific knowledge and epistemic promotion
+
+Scientific knowledge is persisted separately from episodic memory. SQLite foreign keys and payload digests protect relationships and detect payload corruption. Optimistic version checks prevent stale updates. Append-only record snapshots preserve every post-migration committed version. Evidence, experiment designs and experiment results cannot be rewritten under an existing ID. Claims, hypotheses, relationships and scientific models cannot be promoted merely by constructing a dataclass with a confident status; explicit review transitions require reviewer/rationale and evidence gates. Negative and mixed results are retained. The gates are engineering safeguards, not proof that source evidence is methodologically sound.
+
+### Mathematical expression processing
+
+The mathematics module parses a restricted Python AST grammar and interprets only whitelisted scalar arithmetic and functions. It does not call `eval`, `exec`, import modules, access attributes, or expose arbitrary Python execution. Expression length, node count, nesting, names and exponent size are bounded.
+
+### Cognitive operators
+
+The operator registry dispatches only exact registered names to host-supplied callables. JSON payload sizes and required fields are checked. Handlers are trusted application code; they must not be dynamically registered from untrusted research or model output. The allow-list is not a sandbox for arbitrary Python.
+
+### Controlled improvement
+
+The improvement workflow records candidate artifact references and externally generated evaluation evidence. It checks baseline/candidate metrics, run/sample counts, generalization, robustness, failure counts, security, compatibility and tests. Capability promotion requires explicit human authorization and rollback metadata. It does not execute candidate code, alter production source or deploy autonomously. The evaluation contract cannot prove that a supplied evaluator is honest; candidate artifacts and experiment provenance must be independently reviewed.
+
+### Research Agent review history
+
+Human status decisions are appended to a dedicated SQLite review-event table with prior/new status, reviewer, rationale and timestamp. Schema 1 → 2 migration preserves existing research items but cannot invent review history that was not recorded by the old schema.
+
+### Persistent monitor state
+
+The Monitor's SQLite change tracker stores bibliographic metadata, fingerprints and event history. CI caches its state between scheduled runs. Snapshots and dashboards may contain public research metadata but must not contain tokens, private source documents or local secrets. Issue publishing uses a separate workflow job with `issues: write`; discovery has read-only repository permission.
+
+### Remaining risks
+
+The code does not provide database encryption-at-rest, multi-host replication, sandboxing for arbitrary tool handlers, hard cancellation of in-process tools, a cryptographically signed evaluation attestation system or automatic secret rotation. Evidence status transitions still require coordination by a single review writer when evidence is concurrently ingested from independent processes; deployments should serialize ingestion and review decisions. Deployments must apply filesystem permissions, OS/container isolation, credential scope, retention and backup policies appropriate to their environment.

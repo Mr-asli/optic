@@ -74,3 +74,14 @@ Use clear commit messages. Do not force-push in a way that discards collaborator
 ## License and conduct
 
 By submitting a contribution, you confirm that you have the right to submit it under Apache License 2.0. Follow `CODE_OF_CONDUCT.md`. Do not submit third-party material unless its license is compatible and its origin is documented.
+
+## 0.5.0 subsystem boundaries
+
+- Put provider-independent runtime contracts and deterministic core behavior in `optic_core`.
+- Put normalized read-only scholarly transport in `optic_research_common`; keep provider secrets out of records and snapshots.
+- Keep Research Agent and Research Monitor lifecycle, policy, stores, CLIs and side effects separate. Do not import one package from the other.
+- Keep Source/Document/Claim/Evidence/Hypothesis/Experiment/Result provenance in `optic_core.knowledge`, not episodic memory.
+- Add discovery stages only with observable inputs/outputs, explicit gaps, and tests for negative, mixed and failure outcomes.
+- Scientific calculations must state units, assumptions, domain limits and reference-value tests.
+- Cognition heuristics must be labeled as heuristics; do not imply calibrated probabilities or AGI.
+- Improvement promotion requires reproducible evaluation evidence, security/compatibility/test gates, a human reviewer and rollback reference. Never execute source code obtained from research or untrusted model output.

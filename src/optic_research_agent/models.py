@@ -5,11 +5,49 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import json
 import math
-from typing import Protocol, Sequence
+from types import MappingProxyType
+from typing import Any, Mapping, Protocol, Sequence
 
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def _freeze_json(value: Any, *, depth: int = 0) -> Any:
+    """Return a detached, recursively immutable JSON value."""
+    if depth > 20:
+        raise ValueError("metadata nesting exceeds 20 levels")
+    if value is None or isinstance(value, (str, bool, int)):
+        if isinstance(value, str) and len(value) > 100_000:
+            raise ValueError("metadata string is too long")
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("metadata numbers must be finite")
+        return value
+    if isinstance(value, Mapping):
+        if len(value) > 10_000:
+            raise ValueError("metadata mapping is too large")
+        frozen: dict[str, Any] = {}
+        for key, item in value.items():
+            if not isinstance(key, str) or not key or len(key) > 256:
+                raise ValueError("metadata keys must be non-empty bounded strings")
+            frozen[key] = _freeze_json(item, depth=depth + 1)
+        return MappingProxyType(frozen)
+    if isinstance(value, (list, tuple)):
+        if len(value) > 10_000:
+            raise ValueError("metadata sequence is too large")
+        return tuple(_freeze_json(item, depth=depth + 1) for item in value)
+    raise ValueError(f"metadata contains unsupported value type: {type(value).__name__}")
+
+
+def json_value(value: Any) -> Any:
+    """Convert immutable metadata back to ordinary JSON-compatible containers."""
+    if isinstance(value, Mapping):
+        return {key: json_value(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [json_value(item) for item in value]
+    return value
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,7 +82,7 @@ class ResearchItem:
     source: str
     published_at: str = ""
     authors: tuple[str, ...] = ()
-    metadata: dict = field(default_factory=dict, repr=False, compare=False)
+    metadata: Mapping[str, Any] = field(default_factory=dict, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         for name in ("item_id", "title", "url", "source"):
@@ -55,16 +93,22 @@ class ResearchItem:
             raise ValueError("abstract must be bounded text")
         if not isinstance(self.authors, (tuple, list)) or any(not isinstance(x, str) for x in self.authors):
             raise ValueError("authors must be strings")
-        if len(self.authors) > 100 or len(self.published_at) > 100:
-            raise ValueError("authors or publication date exceed limits")
-        if not isinstance(self.metadata, dict):
-            raise ValueError("metadata must be a dictionary")
+        if len(self.authors) > 100:
+            raise ValueError("authors exceed limits")
+        if not isinstance(self.published_at, str) or len(self.published_at) > 100:
+            raise ValueError("published_at must be bounded text")
+        if not isinstance(self.metadata, Mapping):
+            raise ValueError("metadata must be a mapping")
         try:
-            if len(json.dumps(self.metadata, ensure_ascii=False, allow_nan=False)) > 64_000:
+            # Freeze directly to detach caller-owned structures and reject unsupported
+            # objects, non-string keys, NaN, and Infinity at every nesting level.
+            frozen = _freeze_json(self.metadata)
+            if len(json.dumps(json_value(frozen), ensure_ascii=False, allow_nan=False).encode("utf-8")) > 64_000:
                 raise ValueError("metadata exceeds 64 KB")
         except (TypeError, ValueError, RecursionError) as exc:
             raise ValueError("metadata must be bounded finite JSON data") from exc
         object.__setattr__(self, "authors", tuple(self.authors))
+        object.__setattr__(self, "metadata", frozen)
 
 
 @dataclass(frozen=True, slots=True)

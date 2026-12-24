@@ -1,8 +1,7 @@
-name: CI
+name: OPTIC CI
 
 on:
   push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -17,6 +16,7 @@ jobs:
   test:
     name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -28,11 +28,44 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install package and development tools
-        run: python -m pip install -e ".[dev]"
-      - name: Run tests
-        run: python -m pytest
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
       - name: Lint
-        if: matrix.python-version == '3.11'
         run: ruff check src tests
-      - name: Validate example snapshot
-        run: optic-research validate examples/research.json
+      - name: Compile source and tests
+        run: python -m compileall -q src tests
+      - name: Run unit, integration-contract, and opt-in live tests
+        run: python -m pytest -q
+      - name: CLI and example smoke checks
+        run: |
+          optic-research --help
+          optic-research-agent --help
+          python -m optic_research_monitor --help
+          optic-research validate examples/research.json
+      - name: Verify package imports
+        run: |
+          python - <<'PY'
+          import optic_core
+          import optic_research_agent
+          import optic_research_common
+          import optic_research_monitor
+          from optic_core.knowledge import ScientificKnowledgeStore
+          from optic_core.discovery import DiscoveryPipeline
+          from optic_core.cognition import CognitiveCoordinator
+          from optic_core.improvement import ConstructiveIntelligenceWorkflow
+          from optic_core.adapters.ollama import OllamaAdapter
+          print("OPTIC package imports passed")
+          PY
+      - name: Build wheel
+        run: python -m pip wheel . --no-deps --wheel-dir dist
+      - name: Check release metadata
+        run: |
+          python - <<'PY'
+          import tomllib
+          from pathlib import Path
+          data = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+          assert data["project"]["version"] == "0.5.2"
+          assert Path("LICENSE").is_file()
+          print("Release metadata and license file passed")
+          PY
