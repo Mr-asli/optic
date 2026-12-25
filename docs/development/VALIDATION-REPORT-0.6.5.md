@@ -341,3 +341,81 @@ This addendum records validation results; it is not release approval.
 
 
 The 493-pass validation run did not include a new coverage measurement. The 93.36% figure belongs to the preceding 490-pass run.
+
+
+## Final URL, Knowledge Store migration, and manifest verification addendum — 2026-12-25
+
+This addendum records the latest user-executed source validation and the
+subsequent release-manifest verification on the release branch.
+
+Environment:
+- Android / Termux
+- CPython 3.13.13
+
+### Source and regression changes
+
+- Research Agent URL canonicalization now rejects raw whitespace and
+  Unicode control characters before parsing. It does not silently strip
+  raw input. Percent-encoded path data such as `%20` remains valid.
+- Knowledge Store metadata-less recovery and schema-1 migration verify
+  that an existing current-version snapshot matches the current record.
+  Schema-2 migration rejects conflicting or missing current snapshots.
+  These checks fail closed and preserve transactional migration behavior.
+- Regression tests cover the URL inputs and migration conflict cases.
+- The Knowledge Store schema remains v3; no public knowledge-record
+  contract or Wake/Consolidation/Dreaming boundary was changed.
+
+### Latest full test and static-analysis results
+
+| Check | Latest user-side result |
+|---|---:|
+| Full pytest suite with `-W error` | 508 passed, 1 skipped, 0 failed |
+| Full-suite duration | 53.56 seconds |
+| `ruff check src tests` | Passed; no findings |
+| `ty check src` | Passed; no diagnostics |
+| Bandit source scan (`bandit -q -r src -f screen`) | Passed; no findings reported |
+| `git diff --check` | Passed |
+
+The skipped test remains
+`tests/integration/test_ollama_live.py:11`, which requires
+`OPTIC_TEST_OLLAMA_URL`. No live Ollama integration was executed.
+
+No new coverage measurement was produced for the 508-pass run.
+Previously recorded coverage percentages belong to earlier test runs
+and must not be attributed to this run. This addendum does not claim
+that editable installation, `pip check`, or `compileall` were rerun
+during this final 508-pass validation.
+
+### Release manifest verification
+
+The updated `RELEASE-MANIFEST-0.6.5-xml-security.sha256` was checked
+independently against the working tree:
+
+| Check | Result |
+|---|---:|
+| Unique manifest entries | 224 |
+| Verified file hashes | 224 / 224 |
+| Git-tracked files | 225 |
+| Tracked files omitted from the manifest | 0, excluding the manifest itself |
+| Manifest paths not tracked by Git | 0 |
+| Missing files, duplicate paths, or hash mismatches | 0 |
+
+The manifest intentionally does not contain its own hash. It covers
+all other tracked files in the release tree.
+
+### Git and hosted validation boundary
+
+The release branch `release/v0.6.5-xml-security` was pushed through
+commit `53eda83c1f6c99bac21db390fac54a8861d66574`, and the remote
+branch SHA was confirmed to match that commit.
+
+Previously successful CI and CodeQL runs were associated with the
+earlier commit `177f5f2`; they are not evidence of hosted validation
+for commit `53eda83` or the documentation changes in this addendum.
+CI and CodeQL must be rerun against the final documentation commit.
+
+### Release decision
+
+The release remains **v0.6.5 Candidate — not Stable**.
+This addendum records test and integrity evidence; it is not release
+approval. The live Ollama integration remains unexecuted.
