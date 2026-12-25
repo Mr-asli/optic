@@ -287,6 +287,31 @@ def test_shared_canonical_url_policy_preserves_query_and_existing_normalization(
         canonical_url("https://[::1")
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        " https://example.org/paper",
+        "https://example.org/paper ",
+        "https://exa mple.org/paper",
+        "https://example.org/a b",
+        "https://example.org/\tpaper",
+        "https://example.org/\npaper",
+        "https://example.org/\rpaper",
+        "https://example.org/\x00paper",
+        "https://example.org/\x7fpaper",
+        "https://example.org/\u00a0paper",
+    ],
+)
+def test_canonical_url_rejects_raw_whitespace_and_control_characters(url):
+    with pytest.raises(ValueError):
+        canonical_url(url)
+
+
+def test_canonical_url_preserves_percent_encoded_whitespace():
+    assert canonical_url("https://example.org/a%20b") == (
+        "https://example.org/a%20b"
+    )
+
 def test_research_store_schema_version_remains_two_after_url_changes(tmp_path):
     store = ResearchStore(tmp_path / "schema-v2-url.sqlite3")
     store.upsert(_assessment())

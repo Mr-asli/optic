@@ -1,6 +1,7 @@
 """Shared URL identity policy for Research Agent evidence records."""
 from __future__ import annotations
 
+import unicodedata
 from urllib.parse import urlsplit, urlunsplit
 
 
@@ -13,8 +14,10 @@ def canonical_url(url: str) -> str:
     """
     if not isinstance(url, str):
         raise ValueError("research item URL must be HTTP(S) without embedded credentials")
+    if any(char.isspace() or unicodedata.category(char) == "Cc" for char in url):
+        raise ValueError("research item URL must not contain raw whitespace or control characters")
     try:
-        parts = urlsplit(url.strip())
+        parts = urlsplit(url)
         hostname = parts.hostname
         username = parts.username
         password = parts.password
