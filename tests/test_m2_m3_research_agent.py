@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -12,6 +13,11 @@ from optic_core.memory import Consolidator, HybridMemoryRetriever, SQLiteMemoryS
 from optic_core.tools import ToolRegistry, ToolSpec
 from optic_research_agent import ProjectProfile, ResearchAgent, ResearchItem, ResearchStore
 from optic_research_agent.arxiv import ArxivSource
+
+
+@pytest.fixture(autouse=True)
+def reset_arxiv_process_rate_limiter(monkeypatch):
+    monkeypatch.setattr(ArxivSource, "_last_request_finished", None)
 
 
 def rec(rid: str, content: str, source: str = "test") -> MemoryRecord:
@@ -28,8 +34,9 @@ def test_sqlite_memory_round_trip_and_integrity(tmp_path: Path):
 def test_sqlite_merge_is_idempotent_and_preserves_provenance(tmp_path: Path):
     store = SQLiteMemoryStore(tmp_path / "memory.sqlite3")
     consolidator = Consolidator(store)
-    consolidator.consolidate([rec("a", "same content"), rec("b", "same content", "paper")])
-    consolidator.consolidate([rec("b", "same content", "paper")])
+    alias = rec("b", "same content", "paper")
+    consolidator.consolidate([rec("a", "same content"), alias])
+    consolidator.consolidate([alias])
     result = store.load()
     assert len(result) == 1
     assert result[0].metadata["duplicate_provenance"][0]["record_id"] == "b"
@@ -37,10 +44,11 @@ def test_sqlite_merge_is_idempotent_and_preserves_provenance(tmp_path: Path):
 
 def test_sqlite_merge_rolls_back_on_id_conflict(tmp_path: Path):
     store = SQLiteMemoryStore(tmp_path / "memory.sqlite3")
-    store.save([rec("same", "original")])
+    original = rec("same", "original")
+    store.save([original])
     with pytest.raises(PersistenceError):
         Consolidator(store).consolidate([rec("same", "changed")])
-    assert store.load() == [rec("same", "original")]
+    assert store.load() == [original]
 
 
 def test_sqlite_rejects_unbounded_batch_without_consuming_all(tmp_path: Path):
@@ -111,7 +119,8 @@ def test_research_agent_is_standalone_deduplicates_and_persists(tmp_path: Path):
     results = agent.run("memory reasoning")
     assert len(results) == 1
     assert results[0].status == "candidate"
-    assert store.list_assessments()[0]["item"]["url"] == "https://example.org/paper/1"
+    assert results[0].item.url == "https://EXAMPLE.org/paper/1/"
+    assert store.list_assessments()[0]["item"]["url"] == "https://EXAMPLE.org/paper/1/"
 
 
 def test_research_human_decision_is_not_overwritten(tmp_path: Path):
@@ -133,18 +142,129 @@ def test_research_agent_rejects_non_http_url(tmp_path: Path):
 
 def test_arxiv_source_parses_bounded_atom_feed():
     payload = b'''<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom">
-      <entry><id>https://arxiv.org/abs/1234.5678v1</id><title>Research title</title>
+      <entry><id>https://arxiv.org/abs/2301.5678v1</id><title>Research title</title>
       <summary>Research abstract</summary><published>2026-01-01</published>
       <author><name>A. Researcher</name></author></entry></feed>'''
     class Response:
         def __enter__(self): return self
         def __exit__(self, *args): pass
         def read(self, limit): return payload
-    with patch("urllib.request.urlopen", return_value=Response()):
+    with patch("optic_research_agent.arxiv._open_no_redirect", return_value=Response()):
         result = ArxivSource().search("all:memory", limit=1)
-    assert result[0].item_id == "1234.5678v1"
+    assert result[0].item_id == "2301.5678v1"
     assert result[0].authors == ("A. Researcher",)
 
+
+
+def test_arxiv_source_normalizes_natural_language_and_preserves_advanced_query():
+    import urllib.parse
+
+    captured = {}
+    payload = b'<feed xmlns="http://www.w3.org/2005/Atom" />'
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def read(self, limit): return payload
+
+    def fake_urlopen(request, timeout):
+        captured["query"] = urllib.parse.parse_qs(urllib.parse.urlparse(request.full_url).query)["search_query"][0]
+        return Response()
+
+    with patch("optic_research_agent.arxiv._open_no_redirect", side_effect=fake_urlopen):
+        ArxivSource().search("neural memory consolidation", limit=1)
+    assert captured["query"] == 'all:"neural memory consolidation"'
+
+    with patch("optic_research_agent.arxiv._open_no_redirect", side_effect=fake_urlopen):
+        ArxivSource().search('ti:"neural memory" AND cat:q-bio.NC', limit=1)
+    assert captured["query"] == 'ti:"neural memory" AND cat:q-bio.NC'
+
+
+
+def test_arxiv_source_enforces_process_wide_request_interval(monkeypatch):
+    import optic_research_agent.arxiv as arxiv_module
+
+    clock = [100.0]
+    request_times = []
+    payload = b'<feed xmlns="http://www.w3.org/2005/Atom" />'
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def read(self, limit): return payload
+
+    def fake_sleep(seconds):
+        assert seconds > 0
+        clock[0] += seconds
+
+    def fake_urlopen(request, timeout):
+        request_times.append(clock[0])
+        clock[0] += 0.25
+        return Response()
+
+    monkeypatch.setattr(arxiv_module, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(arxiv_module, "sleep", fake_sleep)
+    monkeypatch.setattr(arxiv_module, "_open_no_redirect", fake_urlopen)
+    monkeypatch.setattr(ArxivSource, "_last_request_finished", None)
+
+    ArxivSource().search("first query", limit=1)
+    ArxivSource().search("second query", limit=1)
+
+    assert len(request_times) == 2
+    assert request_times[1] - request_times[0] >= 3.0
+
+
+def test_arxiv_source_serializes_concurrent_adapter_instances(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier, Lock
+    from time import sleep as real_sleep
+    import optic_research_agent.arxiv as arxiv_module
+
+    payload = b'<feed xmlns="http://www.w3.org/2005/Atom" />'
+    active = 0
+    maximum_active = 0
+    guard = Lock()
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *args):
+            nonlocal active
+            with guard:
+                active -= 1
+        def read(self, limit):
+            real_sleep(0.05)
+            return payload
+
+    def fake_urlopen(request, timeout):
+        nonlocal active, maximum_active
+        with guard:
+            active += 1
+            maximum_active = max(maximum_active, active)
+        return Response()
+
+    barrier = Barrier(2)
+    monkeypatch.setattr(arxiv_module, "_open_no_redirect", fake_urlopen)
+    # This test isolates serialization; the separate interval test verifies pacing.
+    monkeypatch.setattr(arxiv_module, "sleep", lambda seconds: None)
+
+    def search(query):
+        barrier.wait(timeout=2)
+        return ArxivSource().search(query, limit=1)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(search, ("first", "second")))
+
+    assert maximum_active == 1
+
+def test_arxiv_source_rejects_non_utf8_response():
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def read(self, limit): return b"\xff\xfe\xfa"
+
+    with patch("optic_research_agent.arxiv._open_no_redirect", return_value=Response()):
+        with pytest.raises(ValueError, match="non-UTF-8"):
+            ArxivSource().search("query")
 
 def test_arxiv_source_rejects_dtd():
     payload = b'<!DOCTYPE feed [<!ENTITY x "bad">]><feed xmlns="http://www.w3.org/2005/Atom" />'
@@ -152,7 +272,7 @@ def test_arxiv_source_rejects_dtd():
         def __enter__(self): return self
         def __exit__(self, *args): pass
         def read(self, limit): return payload
-    with patch("urllib.request.urlopen", return_value=Response()):
+    with patch("optic_research_agent.arxiv._open_no_redirect", return_value=Response()):
         with pytest.raises(ValueError):
             ArxivSource().search("query")
 
@@ -168,6 +288,36 @@ def test_sqlite_concurrent_consolidators_do_not_lose_records(tmp_path: Path):
         list(pool.map(add, (0, 1)))
     assert {item.record_id for item in SQLiteMemoryStore(path).load()} == {"r0", "r1"}
 
+
+
+def test_research_agent_run_cli_preserves_legacy_flat_json_output(tmp_path, monkeypatch, capsys):
+    import json
+    from optic_research_agent import cli
+
+    profile_path = tmp_path / "profile.json"
+    profile_path.write_text(json.dumps({
+        "project_id": "optic", "mission": "research",
+        "research_areas": ["memory"], "current_capabilities": [],
+        "open_questions": [], "constraints": [],
+    }), encoding="utf-8")
+    item = ResearchItem("legacy-cli-1", "Memory paper", "Memory abstract",
+                        "https://example.org/memory", "fake")
+
+    class StubSource:
+        name = "fake"
+        def search(self, query, *, limit=20):
+            return [item]
+
+    monkeypatch.setattr(cli, "_make_source", lambda name, timeout: StubSource())
+    result = cli.main([
+        "run", "--profile", str(profile_path), "--database", str(tmp_path / "agent.sqlite3"),
+        "--query", "memory",
+    ])
+    assert result == 0
+    output = json.loads(capsys.readouterr().out)
+    assert len(output) == 1
+    assert set(output[0]) == {"id", "title", "url", "relevance", "matched_topics", "impact", "status"}
+    assert output[0]["id"] == "legacy-cli-1"
 
 def test_research_agent_cycle_plans_from_open_questions_and_areas(tmp_path: Path):
     item = ResearchItem("p2", "Long horizon planning", "Reliable long horizon planning methods.",
@@ -394,7 +544,7 @@ def test_research_store_schema_v1_upgrade_preserves_existing_items(tmp_path: Pat
                         "potential_impact": assessment.potential_impact, "risks": [],
                         "suggested_experiments": [], "confidence": assessment.confidence,
                         "created_at": assessment.created_at}, ensure_ascii=False)
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         db.execute("CREATE TABLE research_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         db.execute("INSERT INTO research_meta VALUES('schema_version','1')")
         db.execute("""CREATE TABLE research_items (item_id TEXT PRIMARY KEY, payload TEXT NOT NULL,
@@ -405,7 +555,7 @@ def test_research_store_schema_v1_upgrade_preserves_existing_items(tmp_path: Pat
     store = ResearchStore(path)
     assert store.list_assessments()[0]["status"] == "accepted"
     assert store.list_review_history("legacy-review") == []
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         assert db.execute("SELECT value FROM research_meta WHERE key='schema_version'").fetchone()[0] == "2"
 
 
@@ -416,3 +566,180 @@ def test_monitor_research_item_enforces_bounded_external_fields():
         MonitorResearchItem("id", "title", "x" * 100_001, [], "", "", "https://example.org")
     with pytest.raises(ValueError, match="authors"):
         MonitorResearchItem("id", "title", "summary", ["author"] * 101, "", "", "https://example.org")
+
+
+def test_hybrid_retriever_validates_limit_even_without_embedder():
+    retriever = HybridMemoryRetriever([rec("a", "memory retrieval")])
+    for invalid in (0, -1, 101, True, 1.5):
+        with pytest.raises(ValueError, match="limit"):
+            retriever.search("memory", limit=invalid)
+
+
+def test_hybrid_retriever_handles_large_finite_embeddings_without_overflow():
+    records = [rec("a", "alpha"), rec("b", "beta")]
+    class LargeEmbedder:
+        def embed(self, texts):
+            return [[1e308, 1e308], [1e308, 1e308], [1e308, -1e308]]
+    results = HybridMemoryRetriever(records, LargeEmbedder()).search("unmatched", limit=2)
+    assert results[0].record.record_id == "a"
+    assert results[0].semantic_score == pytest.approx(1.0)
+    assert results[1].semantic_score == pytest.approx(0.0)
+
+
+def test_hybrid_retriever_rejects_empty_and_inconsistent_embedding_dimensions():
+    class EmptyEmbedder:
+        def embed(self, texts): return [[], [], []]
+    with pytest.raises(ValueError, match="dimensions"):
+        HybridMemoryRetriever([rec("a", "alpha"), rec("b", "beta")], EmptyEmbedder()).search("query")
+
+    class InconsistentEmbedder:
+        def embed(self, texts): return [[1.0, 0.0], [1.0], [0.0, 1.0]]
+    with pytest.raises(ValueError, match="inconsistent"):
+        HybridMemoryRetriever([rec("a", "alpha"), rec("b", "beta")], InconsistentEmbedder()).search("query")
+
+
+def test_research_agent_run_cycle_plans_queries_and_deduplicates(tmp_path: Path):
+    item = ResearchItem("cycle-1", "Memory and reasoning", "A study of memory and reasoning.",
+                        "https://example.org/cycle-1", "fake")
+    source = FakeSource([item])
+    store = ResearchStore(tmp_path / "cycle.sqlite3")
+    agent = ResearchAgent(profile(), [source], store)
+    results = agent.run_cycle(max_queries=5)
+    assert len(source.items) == 1
+    assert len(results) == 1
+    assert results[0].item.item_id == "cycle-1"
+    assert store.list_assessments()[0]["item"]["item_id"] == "cycle-1"
+
+
+def test_research_agent_cycle_cli_writes_atomic_machine_readable_output(tmp_path: Path, monkeypatch):
+    import json
+    from optic_research_agent import cli
+
+    profile_path = tmp_path / "profile.json"
+    profile_path.write_text(json.dumps({
+        "project_id": "optic",
+        "mission": "Explore general cognition",
+        "research_areas": ["memory systems"],
+        "open_questions": ["long horizon planning"],
+    }), encoding="utf-8")
+    output_path = tmp_path / "artifacts" / "cycle.json"
+    source_item = ResearchItem("cycle-cli-1", "Planning research", "Planning abstract",
+                               "https://example.org/planning", "fake")
+
+    class StubSource:
+        name = "fake"
+        def search(self, query, *, limit=20):
+            return [source_item]
+
+    monkeypatch.setattr(cli, "_make_source", lambda name, timeout: StubSource())
+    result = cli.main([
+        "cycle", "--profile", str(profile_path), "--database", str(tmp_path / "agent.sqlite3"),
+        "--max-queries", "2", "--output", str(output_path),
+    ])
+    assert result == 0
+    payload = json.loads(output_path.read_text(encoding="utf-8"))
+    assert payload["schema_version"] == 1
+    assert payload["profile_id"] == "optic"
+    assert len(payload["queries"]) == 2
+    assert payload["result_count"] == 1
+    assert payload["results"][0]["item"]["id"] == "cycle-cli-1"
+    assert not list(output_path.parent.glob("*.tmp"))
+
+
+def test_hybrid_retriever_rejects_unrepresentable_scoring_parameters():
+    huge_integer = 10 ** 400
+    with pytest.raises(ValueError, match="lexical_weight"):
+        HybridMemoryRetriever([rec("a", "alpha")], lexical_weight=huge_integer)
+    with pytest.raises(ValueError, match="min_score"):
+        from optic_core.memory import LexicalMemoryIndex
+        LexicalMemoryIndex([rec("a", "alpha")]).search("alpha", min_score=huge_integer)
+
+
+def test_arxiv_source_rejects_extreme_timeout_as_validation_error():
+    import pytest
+    from optic_research_agent.arxiv import ArxivSource
+    with pytest.raises(ValueError, match="timeout"):
+        ArxivSource(timeout=10**1_000)
+
+
+def test_agent_arxiv_source_validates_inputs_and_normalizes_success(monkeypatch):
+    from unittest.mock import patch
+    from optic_research_agent.arxiv import ArxivSource
+    source = ArxivSource(timeout=3.0, max_response_bytes=10_000)
+    for query, limit in (("", 1), ("x" * 2_001, 1), ("query", 0), ("query", True)):
+        with pytest.raises(ValueError):
+            source.search(query, limit=limit)
+    feed = b'''<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><entry><id>https://arxiv.org/abs/2601.01234v1</id><title>Paper</title><summary>Abstract</summary><published>2026-01-01</published><author><name>Author</name></author></entry></feed>'''
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *args): return None
+        def read(self, limit): return feed
+    with patch("optic_research_agent.arxiv._open_no_redirect", return_value=Response()):
+        result = source.search("memory consolidation")
+    assert result[0].item_id == "2601.01234v1"
+    assert result[0].authors == ("Author",)
+
+
+def test_agent_arxiv_source_normalizes_network_and_rejects_bad_feeds(monkeypatch):
+    from unittest.mock import patch
+    from optic_research_agent.arxiv import ArxivSource
+    source = ArxivSource(timeout=2.0, max_response_bytes=1_024)
+    with patch("optic_research_agent.arxiv._open_no_redirect", side_effect=OSError("offline")):
+        with pytest.raises(RuntimeError, match="arXiv request failed"):
+            source.search("memory")
+    for payload in (b"x" * 1_025, b"\xff", b"<!DOCTYPE feed><feed/>", b"<html/>"):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return None
+            def read(self, limit): return payload
+        with patch("optic_research_agent.arxiv._open_no_redirect", return_value=Response()):
+            with pytest.raises(ValueError):
+                source.search("memory")
+
+
+def test_sqlite_agent_journal_validates_limits_events_and_idempotency(tmp_path):
+    import pytest
+    from optic_core.errors import PersistenceError
+    from optic_core.runtime import SQLiteAgentJournal
+    for kwargs in ({"busy_timeout_ms": True}, {"busy_timeout_ms": 60_001}, {"max_events_per_run": 0}, {"max_events_per_run": True}):
+        with pytest.raises(ValueError):
+            SQLiteAgentJournal(tmp_path / "bad.sqlite3", **kwargs)
+    journal = SQLiteAgentJournal(tmp_path / "limits.sqlite3", max_events_per_run=2)
+    for args in (("", 1, "run_started", "x"), ("run", True, "run_started", "x"),
+                 ("run", 1, "unknown", "x"), ("run", 1, "run_started", "x" * 2_001)):
+        with pytest.raises(ValueError):
+            journal.append(*args)
+    journal.append("run", 1, "run_started", "start")
+    journal.append("run", 1, "run_started", "start")
+    with pytest.raises(PersistenceError, match="sequence conflict"):
+        journal.append("run", 1, "run_started", "changed")
+    journal.append("run", 2, "run_completed", "done")
+    with pytest.raises(ValueError, match="outside the configured limit"):
+        journal.append("run", 3, "run_stopped", "stopped")
+    with pytest.raises(ValueError):
+        journal.list_events("run", limit=True)
+    with pytest.raises(ValueError):
+        journal.list_events(" ")
+    assert len(journal.list_events("run")) == 2
+
+
+def test_sqlite_agent_journal_rejects_unknown_schema(tmp_path):
+    import sqlite3
+    from contextlib import closing
+    import pytest
+    from optic_core.errors import PersistenceError
+    from optic_core.runtime import SQLiteAgentJournal
+    path = tmp_path / "unknown-journal.sqlite3"
+    SQLiteAgentJournal(path)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("UPDATE agent_journal_meta SET value='9' WHERE key='schema_version'")
+    with pytest.raises(PersistenceError, match="unsupported agent journal schema"):
+        SQLiteAgentJournal(path)
+
+
+def test_sqlite_agent_journal_rejects_unhashable_event_type(tmp_path: Path):
+    import pytest
+    from optic_core.runtime import SQLiteAgentJournal
+    journal = SQLiteAgentJournal(tmp_path / "journal.sqlite3")
+    with pytest.raises(ValueError, match="event type"):
+        journal.append("run", 1, [], "detail")

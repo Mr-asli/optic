@@ -189,6 +189,13 @@ class Evidence(KnowledgeRecord):
     excerpt: str
     locator: str = ""
     strength: float = 0.0
+    # Version pins are populated by ScientificKnowledgeStore when a new
+    # evidence record is committed. None is retained for legacy/imported rows
+    # whose historical source versions cannot be reconstructed safely.
+    claim_version: int | None = None
+    source_version: int | None = None
+    document_id: str | None = None
+    document_version: int | None = None
     KIND = "evidence"
 
     def __post_init__(self) -> None:
@@ -200,6 +207,17 @@ class Evidence(KnowledgeRecord):
         _text("excerpt", self.excerpt, optional=True)
         _text("locator", self.locator, optional=True, limit=4_000)
         _unit_interval("strength", self.strength)
+        if self.document_id is not None:
+            _text("document_id", self.document_id, limit=256)
+        if (self.claim_version is None) != (self.source_version is None):
+            raise ValueError("claim and source version pins must be supplied together")
+        if self.document_version is not None and self.document_id is None:
+            raise ValueError("document_version requires document_id")
+        for name, value in (("claim_version", self.claim_version),
+                            ("source_version", self.source_version),
+                            ("document_version", self.document_version)):
+            if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < 1):
+                raise ValueError(f"{name} must be a positive integer")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

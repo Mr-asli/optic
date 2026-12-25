@@ -1,0 +1,51 @@
+name: OPTIC Independent Research Agent
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "37 7 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: optic-research-agent
+  cancel-in-progress: false
+
+jobs:
+  research:
+    name: Read-only project research cycle
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install OPTIC
+        run: python -m pip install .
+      - name: Run bounded arXiv research cycle
+        run: >-
+          optic-research-agent cycle
+          --profile examples/research-agent-profile.json
+          --database research-output/agent/research.sqlite3
+          --source arxiv
+          --max-queries 10
+          --limit 20
+          --timeout 30
+          --output research-output/agent/cycle.json
+      - name: Write non-content execution summary
+        run: |
+          echo "The read-only research cycle completed. Candidate metadata and the per-run SQLite database are available in the workflow artifact." >> "$GITHUB_STEP_SUMMARY"
+      - name: Archive cycle output and per-run review database
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: optic-research-agent-${{ github.run_id }}-${{ github.run_attempt }}
+          path: research-output/agent/
+          if-no-files-found: error
+          retention-days: 30

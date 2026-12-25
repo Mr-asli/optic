@@ -1,9 +1,21 @@
 include README.md ROADMAP.md CHANGELOG.md LICENSE SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
-include APPLYING-CHANGES.md .env.example .editorconfig .gitattributes pyproject.toml Makefile
+include APPLY.md APPLYING-CHANGES.md
+include optic_brand_readme.py
+include .env.example .editorconfig .gitattributes pyproject.toml Makefile
+
+include RELEASE-MANIFEST-0.6.3.sha256
+include RELEASE-MANIFEST-0.6.4.sha256
+include RELEASE-MANIFEST-0.6.5.sha256
+include RELEASE-MANIFEST-0.6.5-url-fix.sha256
+include RELEASE-MANIFEST-0.6.5-xml-security.sha256
+
 recursive-include .github *.yml *.md
-recursive-include docs *.md
+recursive-include docs *.md *.json
 recursive-include assets *.svg *.png *.webp *.md
 recursive-include config *.toml
-recursive-include examples *.json *.html
+recursive-include examples *.py *.json *.html
 recursive-include src *.py *.typed
 recursive-include tests *.py
+include .gitignore
+include RELEASE-MANIFEST-0.6.1.sha256
+include RELEASE-MANIFEST-0.6.2.sha256

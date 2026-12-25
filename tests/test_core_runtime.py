@@ -64,3 +64,38 @@ def test_runtime_factory_uses_sqlite_store_by_default(tmp_path):
     assert (tmp_path / "memory.sqlite3").exists()
     result = components.orchestrator.execute(TaskRequest("factory", "hello"))
     assert result.status is TaskStatus.SUCCEEDED
+
+
+
+def test_settings_from_env_rejects_invalid_values_and_normalizes_provider(tmp_path):
+    import pytest
+    from optic_core.config import Settings
+    from optic_core.errors import ConfigurationError
+    for env in ({"OPTIC_LOG_LEVEL": "TRACE"}, {"OPTIC_ENV": "unknown"}, {"OPTIC_DATA_DIR": " "},
+                {"OPTIC_MODEL_PROVIDER": "unknown"}, {"OPTIC_MODEL_PROVIDER": "openai-compatible"},
+                {"OPTIC_MODEL_PROVIDER": "ollama"}, {"OPTIC_MEMORY_BACKEND": "unknown"},
+                {"OPTIC_MAX_WAKE_ITEMS": "0"}, {"OPTIC_MAX_CONTEXT_CHARS": "1"},
+                {"OPTIC_MODEL_TIMEOUT_SECONDS": "nan"}, {"OPTIC_MODEL_TIMEOUT_SECONDS": "601"}):
+        with pytest.raises(ConfigurationError):
+            Settings.from_env(env)
+    settings = Settings.from_env({"OPTIC_LOG_LEVEL": "debug", "OPTIC_ENV": "TEST",
+                                  "OPTIC_MODEL_PROVIDER": "ollama", "OPTIC_MODEL_NAME": "qwen",
+                                  "OPTIC_OLLAMA_API_KEY": " secret ", "OPTIC_DATA_DIR": str(tmp_path)})
+    assert settings.log_level == "DEBUG" and settings.model_base_url == "http://127.0.0.1:11434"
+    assert settings.model_api_key == "secret"
+
+
+def test_runtime_factory_requires_provider_and_selects_adapters(tmp_path):
+    import pytest
+    from optic_core.config import Settings
+    from optic_core.errors import ConfigurationError
+    from optic_core.runtime import create_runtime
+    with pytest.raises(ConfigurationError, match="provide a ModelAdapter"):
+        create_runtime(settings=Settings(data_dir=tmp_path))
+    ollama_settings = Settings(data_dir=tmp_path / "ollama", model_provider="ollama", model_name="qwen")
+    runtime = create_runtime(settings=ollama_settings)
+    assert runtime.orchestrator.adapter.__class__.__name__ == "OllamaAdapter"
+    openai_settings = Settings(data_dir=tmp_path / "openai", model_provider="openai-compatible",
+                               model_name="model", model_base_url="https://api.example.test/v1")
+    runtime = create_runtime(settings=openai_settings)
+    assert runtime.orchestrator.adapter.__class__.__name__ == "OpenAICompatibleAdapter"

@@ -113,3 +113,65 @@ def test_pipeline_preserves_existing_hypothesis_review_history(tmp_path):
     persisted = store.get(hypothesis.record_id)
     assert persisted.status.value == "candidate"
     assert persisted.metadata["status_history"] == tuple(history)
+
+
+def test_discovery_pipeline_rejects_unbounded_or_invalid_inputs(tmp_path):
+    import pytest
+    pipeline = DiscoveryPipeline(ScientificKnowledgeStore(tmp_path / "input-validation.sqlite3"))
+    for question, records in (("", []), ("q", ["bad"]), ("q" * 10_001, [])):
+        with pytest.raises(ValueError):
+            pipeline.run(question, records)
+    with pytest.raises(ValueError, match="10000"):
+        pipeline.run("question", (Source(uri=f"https://example.org/{i}", title="S", source_type="paper") for i in range(10_001)))
+    with pytest.raises(TypeError):
+        DiscoveryPipeline(object())
+
+
+def test_discovery_pipeline_marks_unparsed_questions_and_invalid_equations(tmp_path):
+    store = ScientificKnowledgeStore(tmp_path / "gaps.sqlite3")
+    pipeline = DiscoveryPipeline(store)
+    question = ResearchQuestion(question="What is the nature of intelligence?", domain="cognition")
+    report = pipeline.run(question.question, [question])
+    assert report.overall_status == "completed_with_gaps"
+    assert report.stages[2].status == "completed_with_gaps"
+    assert report.stages[3].status == "completed_with_gaps"
+    invalid_question = ResearchQuestion(question="Does X affect Y?", domain="science")
+    hypothesis = Hypothesis(question_id=invalid_question.record_id, statement="Unsafe", rationale="Candidate", equations=("__import__('os')",))
+    invalid_report = pipeline.run(invalid_question.question, [invalid_question, hypothesis])
+    assert invalid_report.stages[4].status == "completed_with_gaps"
+    assert store.get(hypothesis.record_id).status.value == "candidate"
+
+
+def test_discovery_pipeline_handles_inconclusive_and_rejected_results(tmp_path):
+    store = ScientificKnowledgeStore(tmp_path / "outcomes.sqlite3")
+    question = ResearchQuestion(question="Does A affect B?", domain="science")
+    hypothesis = Hypothesis(question_id=question.record_id, statement="A affects B", rationale="Candidate")
+    experiment = Experiment(hypothesis_id=hypothesis.record_id, design="Test", protocol="Protocol",
+                            independent_variables=("A",), dependent_variables=("B",))
+    inconclusive = ExperimentResult(experiment_id=experiment.record_id, outcome=ResultOutcome.INCONCLUSIVE,
+                                    observed_result="No clear effect")
+    pipeline = DiscoveryPipeline(store)
+    pipeline.run(question.question, [question, hypothesis, experiment, inconclusive])
+    assert store.get(hypothesis.record_id).status.value == "tested"
+
+    question2 = ResearchQuestion(question="Does C affect D?", domain="science")
+    hypothesis2 = Hypothesis(question_id=question2.record_id, statement="C affects D", rationale="Candidate")
+    experiment2 = Experiment(hypothesis_id=hypothesis2.record_id, design="Test", protocol="Protocol",
+                             independent_variables=("C",), dependent_variables=("D",))
+    negative = ExperimentResult(experiment_id=experiment2.record_id, outcome=ResultOutcome.CONTRADICTS,
+                                observed_result="Contradicted")
+    pipeline.run(question2.question, [question2, hypothesis2, experiment2, negative])
+    assert store.get(hypothesis2.record_id).status.value == "rejected"
+
+
+def test_discovery_pipeline_requires_two_independent_experiments_for_validation(tmp_path):
+    store = ScientificKnowledgeStore(tmp_path / "validation.sqlite3")
+    question = ResearchQuestion(question="Does A increase B?", domain="science")
+    hypothesis = Hypothesis(question_id=question.record_id, statement="A increases B", rationale="Candidate")
+    experiments = [Experiment(hypothesis_id=hypothesis.record_id, design=f"Test {i}", protocol="Protocol",
+                              independent_variables=("A",), dependent_variables=("B",)) for i in range(2)]
+    results = [ExperimentResult(experiment_id=experiment.record_id, outcome=ResultOutcome.SUPPORTS,
+                                observed_result="Positive", replicate_id=f"rep-{i}") for i, experiment in enumerate(experiments)]
+    report = DiscoveryPipeline(store).run(question.question, [question, hypothesis, *experiments, *results])
+    assert store.get(hypothesis.record_id).status.value == "validated"
+    assert report.stages[6].status == "completed"

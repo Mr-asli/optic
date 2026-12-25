@@ -1,0 +1,53 @@
+name: Research proposal
+description: Propose a research question, hypothesis, analysis, experiment, or replication.
+title: "[Research] "
+body:
+  - type: markdown
+    attributes:
+      value: "A first proposal can be brief. Separate established evidence from your hypothesis; an initial baseline is not required."
+  - type: textarea
+    id: question
+    attributes:
+      label: Problem or research question
+      description: What specific uncertainty or problem should be investigated?
+      placeholder: State one bounded question.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposed idea and motivation
+      description: What do you propose, and why might it be useful?
+    validations:
+      required: true
+  - type: dropdown
+    id: domain
+    attributes:
+      label: Primary research domain
+      options:
+        - Neuroscience and brain systems
+        - Fundamental physics
+        - Mathematics and formal methods
+        - Electromagnetism
+        - Molecular and biological systems
+        - Complexity and emergence
+        - Cognitive architectures and learning
+        - Cross-domain
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: relevance
+    attributes:
+      label: Possible relevance to OPTIC
+      description: Optional at the initial proposal stage.
+  - type: textarea
+    id: sources
+    attributes:
+      label: References or prior work
+      description: Link papers, datasets, code, or prior discussions when available. Do not upload restricted or private data.
+  - type: textarea
+    id: unknowns
+    attributes:
+      label: Known limitations or uncertainties
+      description: What is still unknown? What result would count against the idea?

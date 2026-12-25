@@ -30,12 +30,6 @@ _RELATION_PATTERNS = (
 class DiscoveryPipeline:
     """Run the eight named stages over explicitly supplied source-grounded records."""
 
-    _RANK = {
-        Source: 1, Document: 2, Claim: 3, Evidence: 4, ResearchQuestion: 5,
-        Hypothesis: 6, Experiment: 7, ExperimentResult: 8, ScientificModel: 9,
-        Relationship: 10,
-    }
-
     def __init__(self, store: ScientificKnowledgeStore) -> None:
         if not isinstance(store, ScientificKnowledgeStore):
             raise TypeError("store must be a ScientificKnowledgeStore")
@@ -93,38 +87,46 @@ class DiscoveryPipeline:
         materialized = list(islice(iter(records), 10_001))
         if len(materialized) > 10_000 or any(not isinstance(item, KnowledgeRecord) for item in materialized):
             raise ValueError("records must contain at most 10000 KnowledgeRecord items")
-        by_type = {kind: [item for item in materialized if isinstance(item, kind)] for kind in self._RANK}
+        sources = [item for item in materialized if isinstance(item, Source)]
+        documents = [item for item in materialized if isinstance(item, Document)]
+        claims = [item for item in materialized if isinstance(item, Claim)]
+        evidence_records = [item for item in materialized if isinstance(item, Evidence)]
+        questions = [item for item in materialized if isinstance(item, ResearchQuestion)]
+        hypotheses = [item for item in materialized if isinstance(item, Hypothesis)]
+        experiments = [item for item in materialized if isinstance(item, Experiment)]
+        experiment_results = [item for item in materialized if isinstance(item, ExperimentResult)]
+        scientific_models = [item for item in materialized if isinstance(item, ScientificModel)]
+        relationships = [item for item in materialized if isinstance(item, Relationship)]
         written = 0
         reports: list[StageReport] = []
 
         # 1. Knowledge acquisition: persist original sources and source documents.
-        acquisition = [*by_type[Source], *by_type[Document]]
+        acquisition = [*sources, *documents]
         for item in acquisition:
             written += int(self._persist(item))
         reports.append(StageReport(1, "knowledge_acquisition", "completed", len(acquisition), len(acquisition),
                                    ("Source records and source-linked documents persisted with provenance.",)))
 
         # 2. Reconstruction: persist source-grounded claims and evidence.
-        reconstruction = [*by_type[Claim], *by_type[Evidence]]
+        reconstruction = [*claims, *evidence_records]
         for item in reconstruction:
             written += int(self._persist(item))
         reports.append(StageReport(2, "knowledge_reconstruction", "completed", len(reconstruction), len(reconstruction),
                                    ("Claims and evidence retain document/source links and explicit polarity.",)))
 
         # 3. Unknown identification: persist questions and mark those not yet addressed.
-        questions = by_type[ResearchQuestion]
         for item in questions:
             written += int(self._persist(item))
         existing_hypotheses = self.store.list(kind="hypothesis", limit=10_000)
         existing_question_ids = {item.question_id for item in existing_hypotheses if isinstance(item, Hypothesis)}
-        supplied_question_ids = {item.question_id for item in by_type[Hypothesis]}
+        supplied_question_ids = {item.question_id for item in hypotheses}
         unresolved = [item for item in questions
                       if item.record_id not in existing_question_ids and item.record_id not in supplied_question_ids]
         reports.append(StageReport(3, "unknown_identification", "completed_with_gaps" if unresolved else "completed",
                                    len(questions), len(unresolved), tuple(f"Open question without a linked hypothesis: {item.record_id}" for item in unresolved)))
 
         # 4. Hypothesis generation: accept explicit hypotheses or bounded, auditable reformulations.
-        generated: list[Hypothesis] = list(by_type[Hypothesis])
+        generated: list[Hypothesis] = list(hypotheses)
         known_hypotheses = {item.record_id for item in existing_hypotheses if isinstance(item, Hypothesis)}
         for item in questions:
             if item.record_id in existing_question_ids or item.record_id in supplied_question_ids:
@@ -142,12 +144,12 @@ class DiscoveryPipeline:
             written += int(self._persist(item))
         unparsed = [item.record_id for item in unresolved if not any(h.question_id == item.record_id for h in unique_generated)]
         reports.append(StageReport(4, "hypothesis_generation", "completed_with_gaps" if unparsed else "completed",
-                                   len(questions) + len(by_type[Hypothesis]), len(unique_generated),
+                                   len(questions) + len(hypotheses), len(unique_generated),
                                    tuple(f"Question requires a domain-specific hypothesis method: {item}" for item in unparsed)))
 
         # 5. Mathematical formalization: check syntax only; expressions are never executed here.
         active_question_ids = {item.record_id for item in questions}
-        active_hypothesis_ids = {item.record_id for item in by_type[Hypothesis]}
+        active_hypothesis_ids = {item.record_id for item in hypotheses}
         hypotheses_to_check = [item for item in self.store.list(kind="hypothesis", limit=10_000)
                                 if isinstance(item, Hypothesis) and
                                 (item.question_id in active_question_ids or item.record_id in active_hypothesis_ids)]
@@ -186,7 +188,6 @@ class DiscoveryPipeline:
         ]
 
         # 6. Experimental design: store and validate concrete plans, not fabricated executions.
-        experiments = by_type[Experiment]
         for item in experiments:
             written += int(self._persist(item))
         active_hypothesis_ids = {item.record_id for item in hypotheses_to_check if isinstance(item, Hypothesis)}
@@ -197,22 +198,21 @@ class DiscoveryPipeline:
                                    ("No experiment design is recorded for the active hypotheses; this pipeline does not execute experiments.",) if not stored_experiments else ()))
 
         # 7. Validation/falsification: integrate actual results and preserve inconclusive outcomes.
-        results = by_type[ExperimentResult]
-        for item in results:
+        for item in experiment_results:
             written += int(self._persist(item))
         result_to_experiment = {item.record_id: item for item in stored_experiments}
-        experiment_results: dict[str, list[ExperimentResult]] = {}
+        stored_results: dict[str, list[ExperimentResult]] = {}
         for item in self.store.list(kind="experiment_result", limit=10_000):
             if isinstance(item, ExperimentResult):
-                experiment_results.setdefault(item.experiment_id, []).append(item)
-        active_results = [result for values in experiment_results.values() for result in values
+                stored_results.setdefault(item.experiment_id, []).append(item)
+        active_results = [result for values in stored_results.values() for result in values
                           if result.experiment_id in result_to_experiment]
         transitioned = 0
         for hypothesis in hypotheses_to_check:
             if not isinstance(hypothesis, Hypothesis) or hypothesis.record_id not in active_hypothesis_ids:
                 continue
             linked_experiments = [item for item in result_to_experiment.values() if item.hypothesis_id == hypothesis.record_id]
-            linked_results = [result for exp in linked_experiments for result in experiment_results.get(exp.record_id, [])]
+            linked_results = [result for exp in linked_experiments for result in stored_results.get(exp.record_id, [])]
             if not linked_results:
                 continue
             positive = [result for result in linked_results if result.outcome == ResultOutcome.SUPPORTS]
@@ -249,7 +249,7 @@ class DiscoveryPipeline:
                                    (f"Hypothesis status transitions based on recorded results: {transitioned}.",)))
 
         # 8. Knowledge integration: validate and persist scientific models and relationships.
-        integration = [*by_type[ScientificModel], *by_type[Relationship]]
+        integration = [*scientific_models, *relationships]
         for item in integration:
             written += int(self._persist(item))
         reports.append(StageReport(8, "knowledge_integration", "completed", len(integration), len(integration),

@@ -1,0 +1,36 @@
+name: Domain expert review
+description: Identify scientific assumptions, methodological issues, or missing domain knowledge.
+title: "[Domain Review] "
+body:
+  - type: input
+    id: domain
+    attributes:
+      label: Domain and subdomain
+      placeholder: e.g. synaptic plasticity, causal inference, quantum field theory
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Specific question or claim to review
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Supporting sources and evidence
+      description: Include DOI, paper, dataset, standards, or reproducible references.
+    validations:
+      required: true
+  - type: textarea
+    id: assumptions
+    attributes:
+      label: Assumptions, validity conditions, and limitations
+      description: Identify where the claim is valid and where it may fail.
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Suggested falsification or validation
+      description: What observation or analysis would distinguish competing explanations?

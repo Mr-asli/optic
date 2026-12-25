@@ -72,7 +72,7 @@ Human status decisions are appended to a dedicated SQLite review-event table wit
 
 ### Persistent monitor state
 
-The Monitor's SQLite change tracker stores bibliographic metadata, fingerprints and event history. CI caches its state between scheduled runs. Snapshots and dashboards may contain public research metadata but must not contain tokens, private source documents or local secrets. Issue publishing uses a separate workflow job with `issues: write`; discovery has read-only repository permission.
+The Monitor's SQLite change tracker stores bibliographic metadata, fingerprints and event history. CI caches its state between scheduled runs; the cache is temporary and is not permanent research storage. Snapshots and dashboards may contain public research metadata but must not contain tokens, private source documents or local secrets. Issue publishing uses a separate workflow job with `issues: write`; discovery has read-only repository permission. Downloaded artifacts are revalidated before the token-bearing publisher steps execute. External titles, abstracts, authors, sources and relevance labels are escaped as inert Markdown text and notification mentions are neutralized. All third-party Actions are pinned to verified full commit SHAs, and checkout steps disable persisted credentials.
 
 ### Remaining risks
 

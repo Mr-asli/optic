@@ -1,0 +1,37 @@
+name: Engineering contribution
+description: Propose a concrete bug fix, capability, architecture, test, or security improvement.
+title: "[Engineering] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and current behavior
+      description: Include exact files, APIs, contracts, or tests where known.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: Proposed change
+      description: Explain the smallest cohesive implementation that solves the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility, data, and rollback impact
+      description: Address public APIs, stored data, migrations, configuration, and rollback.
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: Required validation
+      description: What regression, failure-path, integration, or security tests should prove the change?
+    validations:
+      required: true
+  - type: textarea
+    id: baseline
+    attributes:
+      label: Baseline and failure analysis
+      description: Provide a baseline or explain why one does not yet exist. Include relevant failed approaches.

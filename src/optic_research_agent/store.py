@@ -6,6 +6,7 @@ from contextlib import closing
 import sqlite3
 from pathlib import Path
 from .models import Assessment, json_value, utc_now
+from .urls import canonical_url
 
 
 class ResearchStore:
@@ -49,29 +50,58 @@ class ResearchStore:
     def upsert(self, assessment: Assessment) -> None:
         if not isinstance(assessment, Assessment):
             raise TypeError("assessment must be an Assessment")
+        if assessment.status != "candidate":
+            raise ValueError("upsert only accepts candidate assessments; use set_status() for human decisions")
         item = assessment.item
-        payload = json.dumps({"item_id": item.item_id, "title": item.title, "abstract": item.abstract,
+        try:
+            incoming_canonical_url = canonical_url(item.url)
+        except ValueError as exc:
+            raise ValueError("research item URL is invalid") from exc
+        payload_data = {"item_id": item.item_id, "title": item.title, "abstract": item.abstract,
             "url": item.url, "source": item.source, "published_at": item.published_at,
-            "authors": list(item.authors), "metadata": json_value(item.metadata)}, ensure_ascii=False, allow_nan=False)
+            "authors": list(item.authors), "metadata": json_value(item.metadata)}
+        payload = json.dumps(payload_data, ensure_ascii=False, allow_nan=False)
         value = json.dumps({"relevance": assessment.relevance, "matched_topics": list(assessment.matched_topics),
             "summary": assessment.summary, "potential_impact": assessment.potential_impact,
             "risks": list(assessment.risks), "suggested_experiments": list(assessment.suggested_experiments),
             "confidence": assessment.confidence, "created_at": assessment.created_at}, ensure_ascii=False, allow_nan=False)
         with closing(self._connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            existing = db.execute("SELECT payload FROM research_items WHERE item_id=?", (item.item_id,)).fetchone()
+            existing = db.execute(
+                "SELECT payload,status FROM research_items WHERE item_id=?", (item.item_id,)
+            ).fetchone()
             if existing is not None:
                 try:
-                    prior_url = json.loads(existing[0])["url"]
+                    prior_payload = json.loads(existing[0])
+                    if not isinstance(prior_payload, dict) or not isinstance(prior_payload.get("url"), str):
+                        raise ValueError("stored payload has no valid URL")
+                    prior_url = prior_payload["url"]
                 except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
                     raise RuntimeError("stored research item failed integrity validation") from exc
-                if prior_url != item.url:
+                try:
+                    prior_canonical_url = canonical_url(prior_url)
+                except ValueError as exc:
+                    raise RuntimeError("stored research item failed integrity validation") from exc
+                if prior_canonical_url != incoming_canonical_url:
                     raise ValueError("research item ID already belongs to a different URL")
+
+                if existing[1] != "candidate":
+                    prior_evidence = dict(prior_payload)
+                    incoming_evidence = dict(payload_data)
+                    prior_evidence.pop("url")
+                    incoming_evidence.pop("url")
+                    if prior_evidence != incoming_evidence:
+                        raise ValueError(
+                            "cannot replace evidence for a human-reviewed research item"
+                        )
+                    # Human-reviewed records are immutable through upsert.
+                    # Preserve payload, assessment, status, timestamp and history.
+                    return
             db.execute("""INSERT INTO research_items(item_id,payload,assessment,status,updated_at)
                 VALUES(?,?,?,?,?) ON CONFLICT(item_id) DO UPDATE SET
                 payload=excluded.payload, assessment=excluded.assessment,
-                status=CASE WHEN research_items.status <> 'candidate' THEN research_items.status ELSE excluded.status END,
-                updated_at=excluded.updated_at""", (item.item_id, payload, value, assessment.status, assessment.created_at))
+                status=research_items.status, updated_at=excluded.updated_at""",
+                (item.item_id, payload, value, "candidate", assessment.created_at))
             db.commit()
 
     def set_status(self, item_id: str, status: str, *, reviewer: str = "unspecified",
@@ -121,7 +151,7 @@ class ResearchStore:
     def list_assessments(self, *, limit: int = 100, status: str | None = None) -> list[dict]:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1_000:
             raise ValueError("limit must be between 1 and 1000")
-        if status is not None and status not in {"candidate", "reviewed", "accepted", "rejected", "deferred"}:
+        if status is not None and (not isinstance(status, str) or status not in {"candidate", "reviewed", "accepted", "rejected", "deferred"}):
             raise ValueError("invalid status")
         with closing(self._connect()) as db, db:
             if status:

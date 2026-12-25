@@ -7,7 +7,14 @@ This file describes how to apply a **full repository archive**, not an overlay o
 1. Back up your current working copy and any local `.optic-data/` or `research-output/` files.
 2. Extract the archive into a new directory.
 3. Review `CHANGELOG.md`, `README.md`, and `ROADMAP.md` before using the release.
-4. Create a virtual environment and install the project:
+4. Verify the per-file release manifest from the repository root:
+
+   ```bash
+   sha256sum -c RELEASE-MANIFEST-0.6.5-xml-security.sha256
+   ```
+
+   The manifest covers every release-tree file except the manifest itself. The ZIP archive SHA-256 is provided separately with the release download.
+5. Create a virtual environment and install the project:
 
    ```bash
    python -m venv .venv
@@ -15,14 +22,14 @@ This file describes how to apply a **full repository archive**, not an overlay o
    python -m pip install -e ".[dev]"
    ```
 
-5. Verify the release:
+6. Verify the release:
 
    ```bash
    python -m pytest
    optic-research validate examples/research.json
    ```
 
-6. Compare the new directory with your existing clone and selectively migrate local data. Do not overwrite `.env`, credentials, or runtime memory without a deliberate backup and migration review.
+7. Compare the new directory with your existing clone and selectively migrate local data. Do not overwrite `.env`, credentials, or runtime memory without a deliberate backup and migration review.
 
 ## Existing Git clone
 

@@ -4,27 +4,16 @@ from __future__ import annotations
 import re
 from dataclasses import replace
 from typing import Sequence
-from urllib.parse import urlsplit, urlunsplit
 
-from .models import Assessment, ProjectProfile, ResearchAnalyst, ResearchItem, ResearchSource
+from .models import Assessment, ProjectProfile, ResearchAnalyst, ResearchItem, ResearchSource, json_value
 from .store import ResearchStore
+from .urls import canonical_url
 
 _WORD = re.compile(r"[\w'-]{3,}", re.UNICODE)
 
 
 def _terms(value: str) -> set[str]:
     return set(_WORD.findall(value.casefold()))
-
-
-def _canonical_url(url: str) -> str:
-    parts = urlsplit(url.strip())
-    if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username or parts.password:
-        raise ValueError("research item URL must be HTTP(S) without embedded credentials")
-    try:
-        _ = parts.port
-    except ValueError as exc:
-        raise ValueError("research item URL has an invalid port") from exc
-    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path.rstrip("/"), parts.query, ""))
 
 
 class ResearchAgent:
@@ -81,7 +70,7 @@ class ResearchAgent:
         gathered: dict[str, Assessment] = {}
         for query in self.plan_queries(max_queries=max_queries):
             for assessment in self.run(query):
-                key = assessment.item.url
+                key = canonical_url(assessment.item.url)
                 previous = gathered.get(key)
                 if previous is None or assessment.relevance > previous.relevance:
                     gathered[key] = assessment
@@ -103,17 +92,37 @@ class ResearchAgent:
             for item in items:
                 if not isinstance(item, ResearchItem):
                     raise TypeError("research sources must return ResearchItem instances")
-                canonical = _canonical_url(item.url)
+                canonical = canonical_url(item.url)
                 prior_url = id_to_url.get(item.item_id)
                 if prior_url is not None and prior_url != canonical:
                     raise ValueError("one research item ID refers to conflicting canonical URLs")
                 id_to_url[item.item_id] = canonical
-                gathered.setdefault(canonical, replace(item, url=canonical))
+                gathered.setdefault(canonical, item)
         assessments = []
         for item in gathered.values():
             assessment = self.analyst.assess(self.profile, item) if self.analyst else self._baseline_assessment(item)
-            if not isinstance(assessment, Assessment) or assessment.item.item_id != item.item_id:
+            if not isinstance(assessment, Assessment) or not isinstance(assessment.item, ResearchItem):
                 raise ValueError("analyst returned an invalid or mismatched assessment")
+            assessed_item = assessment.item
+            try:
+                same_canonical_url = canonical_url(assessed_item.url) == canonical_url(item.url)
+            except ValueError as exc:
+                raise ValueError("analyst returned an invalid or mismatched assessment") from exc
+            same_evidence = (
+                assessed_item.item_id == item.item_id
+                and assessed_item.source == item.source
+                and same_canonical_url
+                and assessed_item.title == item.title
+                and assessed_item.abstract == item.abstract
+                and assessed_item.published_at == item.published_at
+                and assessed_item.authors == item.authors
+                and json_value(assessed_item.metadata) == json_value(item.metadata)
+            )
+            if not same_evidence:
+                raise ValueError("analyst returned an invalid or mismatched assessment or modified source evidence")
+            # Keep the canonical source-owned evidence object; the analyst supplies
+            # assessment fields only, never an alternate serialization of the item.
+            assessment = replace(assessment, item=item)
             if assessment.relevance >= self.min_relevance:
                 self.store.upsert(replace(assessment, status="candidate"))
                 assessments.append(replace(assessment, status="candidate"))

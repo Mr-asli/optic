@@ -8,4 +8,4 @@ from .sources import CrossrefSource, OpenAlexSource, SemanticScholarSource, pars
 
 __all__ = ["ResearchRecord", "CrossrefSource", "OpenAlexSource", "SemanticScholarSource", "parse_crossref_payload"]
 
-__version__ = "0.5.2"
+__version__ = "0.6.5"

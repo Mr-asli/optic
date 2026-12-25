@@ -45,7 +45,7 @@ The default score is the percentage of configured keyword phrases found in title
 
 `ResearchChangeTracker` stores normalized record fingerprints in SQLite. A new record emits `new`, a changed record emits `updated` with field names and incremented version, and an unchanged record refreshes `last_seen` without adding a duplicate event. Duplicate IDs within a batch and source-identity changes are rejected. The database preserves first/last-seen timestamps and an append-only event history. Local runs default to `<output-dir>/monitor-state.sqlite3`; `--state-database` overrides it and `--disable-tracking` disables it explicitly.
 
-The scheduled workflow restores/saves the state database through GitHub Actions cache. Discovery runs with `contents: read`; Issue publishing runs in a separate dependent job with `issues: write`. Snapshots, change records and dashboards are archived as run artifacts.
+The scheduled workflow restores/saves the state database through GitHub Actions cache. This cache is temporary and is not the authoritative permanent archive. Discovery runs with `contents: read`; Issue publishing runs in a separate dependent job with `issues: write`. The publisher revalidates the downloaded snapshots. Snapshots, change records and dashboards are archived as 30-day run artifacts; long-term retention requires an explicitly managed archive.
 
 ## Snapshot and dashboard
 

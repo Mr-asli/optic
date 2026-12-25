@@ -72,6 +72,16 @@ def test_lexical_index_rejects_duplicate_ids():
         LexicalMemoryIndex([record, record])
 
 
+
+def test_lexical_memory_index_rejects_invalid_sequence_and_unbounded_limit():
+    record = MemoryRecord("bounded", "one record", "test")
+    with pytest.raises(ValueError, match="memory index input"):
+        LexicalMemoryIndex(None)
+    with pytest.raises(ValueError, match="memory index input"):
+        LexicalMemoryIndex("not records")
+    with pytest.raises(ValueError, match="max_records"):
+        LexicalMemoryIndex([record], max_records=100_001)
+
 def test_agent_finishes_without_tools():
     class FinishAdapter:
         def complete(self, request):

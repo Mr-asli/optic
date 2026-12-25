@@ -49,7 +49,7 @@ class SQLiteAgentJournal:
             raise ValueError("run_id must be non-empty and at most 128 characters")
         if isinstance(sequence, bool) or not isinstance(sequence, int) or not 1 <= sequence <= self.max_events_per_run:
             raise ValueError("event sequence is outside the configured limit")
-        if event_type not in _ALLOWED_EVENTS:
+        if not isinstance(event_type, str) or event_type not in _ALLOWED_EVENTS:
             raise ValueError("unsupported journal event type")
         if not isinstance(detail, str) or len(detail) > 2_000:
             raise ValueError("event detail must be bounded text")
@@ -71,8 +71,8 @@ class SQLiteAgentJournal:
     def list_events(self, run_id: str, *, limit: int = 1_000) -> list[dict[str, object]]:
         if not isinstance(run_id, str) or not run_id.strip() or len(run_id) > 128:
             raise ValueError("run_id must be non-empty and at most 128 characters")
-        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= self.max_events_per_run:
-            raise ValueError("limit is outside the configured range")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1_000:
+            raise ValueError("limit must be between 1 and 1000")
         with closing(self._connect()) as db, db:
             rows = db.execute("SELECT sequence,event_type,detail,created_at FROM agent_events WHERE run_id=? ORDER BY sequence LIMIT ?",
                               (run_id, limit)).fetchall()

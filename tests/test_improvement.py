@@ -90,3 +90,47 @@ def test_forged_decision_cannot_bypass_workflow_evaluation():
     forged = ImprovementDecision(True, ("forged",), {"precision": 0.1}, evidence.fingerprint, proposal.proposal_id)
     with pytest.raises(PermissionError, match="exact decision"):
         workflow.promote(proposal.proposal_id, evidence, forged, approved_by="reviewer", rollback_ref="v0.4.0")
+
+
+def test_evaluation_rejects_invalid_contracts_and_thresholds():
+    from optic_core.improvement.evaluation import evaluate_improvement
+    workflow = ConstructiveIntelligenceWorkflow()
+    proposal = _proposal(workflow)
+    evidence = _evidence()
+    with pytest.raises(TypeError):
+        evaluate_improvement("bad", evidence, objective_directions={"precision": "maximize"})
+    with pytest.raises(ValueError):
+        evaluate_improvement(proposal, evidence, objective_directions={})
+    for kwargs in ({"minimum_delta": True}, {"minimum_delta": -1}, {"minimum_delta": float("nan")},
+                   {"min_runs": True}, {"min_runs": 0}, {"min_samples": False}, {"min_samples": 0},
+                   {"min_generalization": True}, {"min_generalization": 2},
+                   {"min_robustness": float("nan")}):
+        with pytest.raises(ValueError):
+            evaluate_improvement(proposal, evidence, objective_directions={"precision": "maximize"}, **kwargs)
+
+
+def test_evaluation_records_all_failure_gates_and_metric_directions():
+    from dataclasses import replace
+    from optic_core.improvement.evaluation import evaluate_improvement
+    workflow = ConstructiveIntelligenceWorkflow()
+    proposal = _proposal(workflow)
+    evidence = replace(
+        _evidence(), benchmark_dataset_digest="different-dataset", run_count=1,
+        trial_ids=("only-one",), sample_count=1, failure_count=1,
+        security_passed=False, compatibility_passed=False, test_suite_passed=False,
+        generalization_score=0.1, robustness_score=0.2,
+        baseline_metrics={"precision": 0.7, "latency_ms": 100},
+        candidate_metrics={"precision": 0.6},
+    )
+    decision = evaluate_improvement(proposal, evidence,
+                                    objective_directions={"precision": "maximize", "latency_ms": "minimize", "missing": "maximize"})
+    assert not decision.accepted
+    assert len(decision.reasons) >= 8
+    assert decision.metric_deltas["precision"] == pytest.approx(-0.1)
+    for directions in ({"": "maximize"}, {"precision": "bad"}):
+        with pytest.raises(ValueError):
+            evaluate_improvement(proposal, _evidence(), objective_directions=directions)
+    missing_primary = replace(proposal, problem=ImprovementProblem("problem", "not-in-metrics", "dataset-sha256:abc"))
+    result = evaluate_improvement(missing_primary, _evidence(), objective_directions={"precision": "maximize"})
+    assert not result.accepted
+    assert any("Primary baseline metric" in reason for reason in result.reasons)

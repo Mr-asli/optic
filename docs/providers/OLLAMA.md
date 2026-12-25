@@ -1,6 +1,6 @@
 # Ollama Provider Adapter
 
-OPTIC 0.5.1 includes the `OllamaAdapter` (introduced in 0.5.0) in `optic_core.adapters.ollama`. It uses Ollama's native non-streaming `POST /api/chat` endpoint rather than treating Ollama as an arbitrary OpenAI-compatible clone.
+OPTIC 0.6.5 includes the `OllamaAdapter` (introduced in 0.5.0) in `optic_core.adapters.ollama`. It uses Ollama's native non-streaming `POST /api/chat` endpoint rather than treating Ollama as an arbitrary OpenAI-compatible clone.
 
 ## Configuration
 
@@ -36,4 +36,4 @@ print(adapter.health_check())
 print(adapter.list_models())
 ```
 
-A live integration test requires an Ollama daemon and the selected model already installed. The 0.5.1 audit environment did not contain a running daemon; unit protocol and failure tests ran with a controlled HTTP test server. Do not treat those tests as proof that a particular local model is installed or operational.
+A live integration test requires an Ollama daemon and the selected model already installed. The 0.6.0 validation environment did not contain a running daemon; unit protocol and failure tests ran with a controlled HTTP test server. Do not treat those tests as proof that a particular local model is installed or operational.
