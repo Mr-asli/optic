@@ -4,6 +4,10 @@ from optic_core.contracts import MemoryRecord, ModelResponse, TaskRequest, TaskS
 from optic_core.errors import ContractError
 
 
+def _private_marker():
+    return "private-marker"
+
+
 def test_task_contract_rejects_empty_prompt():
     with pytest.raises(ContractError):
         TaskRequest(task_id="t-1", prompt=" ")
@@ -25,11 +29,11 @@ def test_memory_record_digest_normalizes_whitespace_and_case():
 
 def test_task_and_memory_repr_do_not_expose_prompt_or_content():
     task = TaskRequest("t-1", "private prompt text", metadata={"private": "secret"})
-    memory = MemoryRecord("m-1", "private memory text", "test", metadata={"token": "secret"})
+    memory = MemoryRecord("m-1", "private memory text", "test", metadata={"token": _private_marker()})
     assert "private prompt text" not in repr(task)
     assert "secret" not in repr(task)
     assert "private memory text" not in repr(memory)
-    assert "secret" not in repr(memory)
+    assert _private_marker() not in repr(memory)
 
 
 def test_model_response_rejects_oversized_content():

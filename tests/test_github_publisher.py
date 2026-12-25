@@ -2,6 +2,14 @@ import pytest
 from optic_research_monitor.github import publish_snapshot
 
 
+def _fake_github_token():
+    return "unit-test-token"
+
+
+def _blank_github_token():
+    return " "
+
+
 def test_publisher_deduplicates_and_limits(monkeypatch):
     calls = []
     def fake_request(url, token, *, method="GET", payload=None, timeout=20.0):
@@ -15,7 +23,7 @@ def test_publisher_deduplicates_and_limits(monkeypatch):
         {"id": "new", "title": "New finding", "summary": "abstract", "authors": ["A. Author"], "updated": "2026-01-01", "url": "https://arxiv.org/abs/1", "source": "arXiv", "published": "2026-01-01", "relevance_score": 90, "relevance_reasons": ["memory"]},
         {"id": "duplicate", "title": "Existing finding", "summary": "abstract", "authors": ["A. Author"], "updated": "2026-01-01", "url": "https://arxiv.org/abs/2", "source": "arXiv", "published": "2026-01-01", "relevance_score": 80, "relevance_reasons": []},
     ]}
-    result = publish_snapshot(snapshot, repository="owner/repo", token="test-token", min_score=50, max_issues=5)
+    result = publish_snapshot(snapshot, repository="owner/repo", token=_fake_github_token(), min_score=50, max_issues=5)
     assert result == {"created": 1, "skipped_duplicates": 1, "eligible": 2}
     assert [call[1] for call in calls].count("GET") == 1
     assert [call[1] for call in calls].count("POST") == 1
@@ -24,9 +32,9 @@ def test_publisher_deduplicates_and_limits(monkeypatch):
 def test_publisher_rejects_invalid_repository_and_missing_token():
     import pytest
     with pytest.raises(ValueError):
-        publish_snapshot({"items": []}, repository="bad", token="token")
+        publish_snapshot({"items": []}, repository="bad", token=_fake_github_token())
     with pytest.raises(ValueError):
-        publish_snapshot({"items": []}, repository="owner/repo", token=" ")
+        publish_snapshot({"items": []}, repository="owner/repo", token=_blank_github_token())
 
 
 def test_arxiv_versions_share_one_notification_fingerprint():
@@ -52,7 +60,7 @@ def test_publisher_fails_closed_when_deduplication_search_shape_is_invalid(monke
     }]}
     from optic_research_monitor.github import GitHubPublishError
     with pytest.raises(GitHubPublishError):
-        publish_snapshot(snapshot, repository="owner/repo", token="test-token")
+        publish_snapshot(snapshot, repository="owner/repo", token=_fake_github_token())
 
 
 def test_github_request_uses_no_redirect_and_never_forwards_bearer_token(monkeypatch):
@@ -110,7 +118,7 @@ def test_publisher_treats_external_text_as_inert_markdown(monkeypatch):
         "published": "2026-01-01", "url": "https://arxiv.org/abs/1",
         "source": "arXiv", "relevance_score": 90, "relevance_reasons": ["**injected**"],
     }]}
-    result = publish_snapshot(snapshot, repository="owner/repo", token="test-token")
+    result = publish_snapshot(snapshot, repository="owner/repo", token=_fake_github_token())
     assert result["created"] == 1
     title = calls[-1][1]["title"]
     body = calls[-1][1]["body"]
@@ -133,7 +141,7 @@ def test_publisher_percent_encodes_markdown_delimiters_in_external_urls(monkeypa
         "url": "https://arxiv.org/abs/1)[click](javascript:alert(1))",
         "source": "arXiv", "relevance_score": 90, "relevance_reasons": [],
     }]}
-    result = publish_snapshot(snapshot, repository="owner/repo", token="test-token")
+    result = publish_snapshot(snapshot, repository="owner/repo", token=_fake_github_token())
     assert result["created"] == 1
     body = calls[-1][1]["body"]
     assert "](javascript:" not in body
@@ -219,11 +227,11 @@ def test_publisher_rejects_invalid_limits_and_duplicate_ids(monkeypatch):
     for kwargs in ({"min_score": True}, {"min_score": 101}, {"max_issues": 0},
                    {"max_issues": 21}, {"timeout": 10**1_000}):
         with pytest.raises(ValueError):
-            publish_snapshot({"items": []}, repository="owner/repo", token="token", **kwargs)
+            publish_snapshot({"items": []}, repository="owner/repo", token=_fake_github_token(), **kwargs)
     with pytest.raises(ValueError, match="duplicate"):
-        publish_snapshot({"items": [valid, dict(valid)]}, repository="owner/repo", token="token")
+        publish_snapshot({"items": [valid, dict(valid)]}, repository="owner/repo", token=_fake_github_token())
     with pytest.raises(ValueError, match="items array"):
-        publish_snapshot({}, repository="owner/repo", token="token")
+        publish_snapshot({}, repository="owner/repo", token=_fake_github_token())
 
 
 def test_github_request_success_and_remaining_url_validation():
@@ -248,7 +256,7 @@ def test_github_markdown_helpers_and_publisher_empty_and_max_issue_paths():
     assert _safe_quote(None, 100) == "> None"
     assert _safe_quote("", 100) == "> (not provided)"
     assert _safe_inline(None, 10) == "None"
-    assert publish_snapshot({"items": []}, repository="owner/repo", token="token")["eligible"] == 0
+    assert publish_snapshot({"items": []}, repository="owner/repo", token=_fake_github_token())["eligible"] == 0
     items = []
     for index in range(3):
         items.append({"id": f"id-{index}", "title": "T", "summary": "S", "authors": [],
@@ -261,7 +269,7 @@ def test_github_markdown_helpers_and_publisher_empty_and_max_issue_paths():
             return {"items": []}
         return {"number": len(calls)}
     with patch("optic_research_monitor.github._request", side_effect=fake_request):
-        result = publish_snapshot({"items": items}, repository="owner/repo", token="token", max_issues=1)
+        result = publish_snapshot({"items": items}, repository="owner/repo", token=_fake_github_token(), max_issues=1)
     assert result["created"] == 1
     assert len(calls) == 2
 
@@ -269,15 +277,15 @@ def test_github_markdown_helpers_and_publisher_empty_and_max_issue_paths():
 def test_publisher_rejects_timeout_types_ranges_and_oversized_snapshot():
     from optic_research_monitor.github import publish_snapshot
     with pytest.raises(ValueError, match="timeout"):
-        publish_snapshot({"items": []}, repository="owner/repo", token="token", timeout=True)
+        publish_snapshot({"items": []}, repository="owner/repo", token=_fake_github_token(), timeout=True)
     with pytest.raises(ValueError, match="timeout"):
-        publish_snapshot({"items": []}, repository="owner/repo", token="token", timeout=float("inf"))
+        publish_snapshot({"items": []}, repository="owner/repo", token=_fake_github_token(), timeout=float("inf"))
     items = [{"id": str(index), "title": "T", "summary": "S", "authors": [],
               "published": "2026-01-01", "updated": "2026-01-01", "url": "https://example.org",
               "source": "source", "relevance_score": 1, "relevance_reasons": []}
              for index in range(501)]
     with pytest.raises(ValueError, match="cannot process more than"):
-        publish_snapshot({"items": items}, repository="owner/repo", token="token")
+        publish_snapshot({"items": items}, repository="owner/repo", token=_fake_github_token())
 
 
 def test_github_request_rejects_unhashable_method_type():
