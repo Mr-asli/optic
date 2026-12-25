@@ -5,6 +5,7 @@ Streaming is not exposed here; callers receive one validated final response.
 """
 from __future__ import annotations
 
+import http.client
 import json
 import math
 import socket
@@ -47,7 +48,15 @@ class OllamaAdapter:
             raise ValueError("model must be non-empty text of at most 256 characters")
         if not isinstance(base_url, str) or not base_url.strip():
             raise ValueError("base_url is required")
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or not 0 < timeout <= 600:
+        if len(base_url) > 8_192:
+            raise ValueError("base_url must be bounded to 8192 characters")
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+            raise ValueError("timeout must be greater than 0 and at most 600 seconds")
+        try:
+            timeout_value = float(timeout)
+        except (OverflowError, TypeError, ValueError) as exc:
+            raise ValueError("timeout must be greater than 0 and at most 600 seconds") from exc
+        if not math.isfinite(timeout_value) or not 0 < timeout_value <= 600:
             raise ValueError("timeout must be greater than 0 and at most 600 seconds")
         if isinstance(max_response_bytes, bool) or not isinstance(max_response_bytes, int) or not 1 <= max_response_bytes <= _DEFAULT_MAX_RESPONSE_BYTES:
             raise ValueError("max_response_bytes must be between 1 byte and 2 MB")
@@ -64,22 +73,27 @@ class OllamaAdapter:
             raise ValueError("base_url must not contain credentials, query, or fragment")
         hostname = parsed.hostname.rstrip(".").lower()
         try:
-            _ = parsed.port
+            port = parsed.port
         except ValueError as exc:
             raise ValueError("base_url contains an invalid port") from exc
+        if port == 0:
+            raise ValueError("base_url port must be between 1 and 65535")
         local_hosts = {"localhost", "127.0.0.1", "::1"}
         is_local = hostname in local_hosts
         if parsed.scheme != "https" and not is_local:
             raise ValueError("remote Ollama endpoints must use HTTPS")
-        if api_key is not None and (not isinstance(api_key, str) or not api_key.strip()):
-            raise ValueError("api_key must be non-empty text when supplied")
+        if api_key is not None and (
+            not isinstance(api_key, str) or not api_key.strip() or len(api_key) > 4_096
+            or any(ord(char) < 32 or ord(char) == 127 for char in api_key)
+        ):
+            raise ValueError("api_key must be bounded non-empty text without control characters")
         if api_key and hostname not in {"ollama.com", "www.ollama.com"}:
             raise ValueError("an Ollama API key must not be sent to a non-Ollama host")
 
         self.model = model.strip()
         self.base_url = base_url.strip().rstrip("/")
         self.api_key = api_key.strip() if api_key else None
-        self.timeout = float(timeout)
+        self.timeout = timeout_value
         self.max_response_bytes = max_response_bytes
         self.keep_alive = keep_alive
         self.is_local = is_local
@@ -94,7 +108,7 @@ class OllamaAdapter:
         body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8") if payload is not None else None
         if body is not None and len(body) > 2_000_000:
             raise AdapterError("Ollama request exceeded the 2 MB safety limit")
-        headers = {"Accept": "application/json", "User-Agent": "OPTIC/0.5.1", "Content-Type": "application/json"}
+        headers = {"Accept": "application/json", "User-Agent": "OPTIC/0.6.5", "Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         request = urllib.request.Request(url, data=body, headers=headers, method="POST" if body is not None else "GET")
@@ -125,7 +139,7 @@ class OllamaAdapter:
             else:
                 message = f"Ollama request failed with HTTP {exc.code}"
             raise AdapterError(message) from exc
-        except (urllib.error.URLError, TimeoutError, socket.timeout, OSError) as exc:
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, socket.timeout, OSError) as exc:
             raise AdapterError(f"Ollama request failed ({type(exc).__name__})") from exc
         except (UnicodeError, json.JSONDecodeError, TypeError, ValueError, RecursionError) as exc:
             raise AdapterError(f"Ollama returned invalid JSON ({type(exc).__name__})") from exc

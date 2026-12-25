@@ -73,6 +73,12 @@ Not implemented: comprehensive domain simulators, validated cross-domain causal 
 
 No benchmark score or feature list alone establishes AGI. Claims require broad, independently reproducible evidence and explicit limitations.
 
+## OPTIC 0.6.0 — Core provenance hardening and Open Frontier baseline
+
+The 0.6.0 release adds a transactional scientific-knowledge schema 2 → 3 migration, commit-audit metadata and version-pinned Evidence provenance; strengthens hybrid-memory input and numeric handling; improves selected scientific calculator stability; exposes the Research Agent's bounded agenda cycle; and creates a GitHub-native Open Frontier participation baseline with four contribution gateways. Research Agent and Research Monitor remain separate, and Open Frontier does not duplicate Core scientific storage.
+
+The release does **not** make the broader scientific or cognitive research milestones complete. Hypothesis status semantics, calibrated evidence quality, machine-readable experimental datasets, persistent cross-run hosted research archives, public Core↔Frontier exchange contracts and durable capability-registry storage remain open. GitHub Discussions categories require repository settings and were not enabled by this source archive. Hosted CI and live provider execution must be verified after the ZIP is applied to GitHub.
+
 ## OPTIC 0.5.1 — Independent audit and corrective patch
 
 The 0.5.1 patch adds append-only scientific record-version snapshots, append-only Research Agent review events, immutable evidence/experiment/result identities, bounded Monitor input records, safer GitHub redirect handling, recursively immutable Agent provider metadata, and corrected reference-derived branding. It does not claim to resolve the broader research-dependent milestones or the live-service verification limits documented in the audit report.

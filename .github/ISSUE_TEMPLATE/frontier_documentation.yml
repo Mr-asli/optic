@@ -1,0 +1,28 @@
+name: Documentation contribution
+description: Report an inaccurate explanation or propose a documentation improvement.
+title: "[Documentation] "
+body:
+  - type: input
+    id: location
+    attributes:
+      label: Document or section
+      placeholder: Path and heading
+    validations:
+      required: true
+  - type: textarea
+    id: issue
+    attributes:
+      label: What is inaccurate, missing, or unclear?
+    validations:
+      required: true
+  - type: textarea
+    id: correction
+    attributes:
+      label: Proposed correction or missing content
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Evidence or implementation reference
+      description: Link the code, tests, source, or standard that supports the correction.

@@ -13,4 +13,18 @@ class AdapterError(OpticError):
     """Raised when an external model adapter fails."""
 
 class PersistenceError(OpticError):
-    """Raised when durable state cannot be safely read or written."""
+    """Raised when durable state cannot be safely read or written.
+
+    ``code`` is a stable machine-readable discriminator for callers that need
+    to distinguish memory identity and merge conflicts from I/O failures.
+    """
+
+    def __init__(self, message: str, *, code: str | None = None,
+                 record_id: str | None = None, field: str | None = None,
+                 previous: object = None, incoming: object = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.record_id = record_id
+        self.field = field
+        self.previous = previous
+        self.incoming = incoming

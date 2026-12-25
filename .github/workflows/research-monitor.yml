@@ -20,15 +20,17 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: pip
       - name: Install OPTIC
         run: python -m pip install .
       - name: Restore monitoring history
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             research-output/arxiv/monitor-state.sqlite3
@@ -51,16 +53,16 @@ jobs:
           optic-research validate research-output/arxiv/research.json
           optic-research validate research-output/crossref/research.json
       - name: Save monitoring history
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             research-output/arxiv/monitor-state.sqlite3
             research-output/crossref/monitor-state.sqlite3
           key: optic-monitor-history-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Archive snapshots, change history, and offline dashboards
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: optic-research-${{ github.run_id }}
+          name: optic-research-${{ github.run_id }}-${{ github.run_attempt }}
           path: research-output/
           if-no-files-found: error
           retention-days: 30
@@ -75,18 +77,24 @@ jobs:
       actions: read
       issues: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: pip
       - name: Install OPTIC
         run: python -m pip install .
       - name: Download validated research snapshots
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: optic-research-${{ github.run_id }}
+          name: optic-research-${{ github.run_id }}-${{ github.run_attempt }}
           path: research-output
+      - name: Re-validate downloaded snapshots before privileged publishing
+        run: |
+          optic-research validate research-output/arxiv/research.json
+          optic-research validate research-output/crossref/research.json
       - name: Publish deduplicated arXiv signals
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

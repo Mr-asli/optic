@@ -75,7 +75,7 @@ Use clear commit messages. Do not force-push in a way that discards collaborator
 
 By submitting a contribution, you confirm that you have the right to submit it under Apache License 2.0. Follow `CODE_OF_CONDUCT.md`. Do not submit third-party material unless its license is compatible and its origin is documented.
 
-## 0.5.0 subsystem boundaries
+## 0.6.0 subsystem boundaries
 
 - Put provider-independent runtime contracts and deterministic core behavior in `optic_core`.
 - Put normalized read-only scholarly transport in `optic_research_common`; keep provider secrets out of records and snapshots.
@@ -85,3 +85,10 @@ By submitting a contribution, you confirm that you have the right to submit it u
 - Scientific calculations must state units, assumptions, domain limits and reference-value tests.
 - Cognition heuristics must be labeled as heuristics; do not imply calibrated probabilities or AGI.
 - Improvement promotion requires reproducible evaluation evidence, security/compatibility/test gates, a human reviewer and rollback reference. Never execute source code obtained from research or untrusted model output.
+
+
+## Open Frontier contribution process
+
+Choose the matching Research, Engineering, Domain Expert or Documentation Issue form. Start with a low-friction description of the problem and motivation; provide formal methods, baselines, failure analysis and reproducibility details as the proposal moves toward experimentation. Research validity and Core integration suitability are separate review decisions. Negative and inconclusive results are welcome when methods and limitations are clear.
+
+Triage within 72 hours and pull-request review within 7 days are operational targets, not guarantees. A new Challenge should be opened only when at least two reviewers are available; pause new Challenges when review capacity is insufficient. Stars, reactions, contribution counts and activity do not substitute for evidence or review. See `docs/frontier/CHARTER.md`, `BOUNDARIES.md`, `LIFECYCLE.md` and `GATEWAYS.md`.

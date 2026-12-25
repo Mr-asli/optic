@@ -6,4 +6,4 @@ from .store import ResearchStore
 
 __all__ = ["ArxivSource", "ResearchAgent", "Assessment", "ProjectProfile", "ResearchAnalyst", "ResearchItem", "ResearchSource", "ResearchStore"]
 
-__version__ = "0.5.2"
+__version__ = "0.6.5"

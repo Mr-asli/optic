@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import http.client
 import json
 import math
@@ -27,7 +28,7 @@ class GitHubPublishError(RuntimeError):
     """Raised when the optional GitHub notification integration fails."""
 
 def _request(url: str, token: str, *, method: str = "GET", payload: dict[str, Any] | None = None, timeout: float = 20.0) -> dict[str, Any]:
-    if not isinstance(token, str) or not token.strip() or len(token) > 4_096 or "\r" in token or "\n" in token:
+    if not isinstance(token, str) or not token.strip() or len(token) > 4_096 or any(ord(char) < 32 or ord(char) == 127 for char in token):
         raise ValueError("a bounded GitHub token is required")
     if not isinstance(url, str) or len(url) > 8_192:
         raise ValueError("GitHub API URL must be bounded text")
@@ -40,9 +41,15 @@ def _request(url: str, token: str, *, method: str = "GET", payload: dict[str, An
         raise ValueError("GitHub publisher is restricted to the official HTTPS API origin")
     if parsed.username or parsed.password or parsed.fragment:
         raise ValueError("GitHub API URL must not contain credentials or a fragment")
-    if method not in {"GET", "POST"}:
+    if not isinstance(method, str) or method not in {"GET", "POST"}:
         raise ValueError("unsupported GitHub API method")
-    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or not 0 < timeout <= 180:
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+        raise ValueError("timeout must be greater than zero and at most 180 seconds")
+    try:
+        timeout = float(timeout)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError("timeout must be greater than zero and at most 180 seconds") from exc
+    if not math.isfinite(timeout) or not 0 < timeout <= 180:
         raise ValueError("timeout must be greater than zero and at most 180 seconds")
     try:
         body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8") if payload is not None else None
@@ -52,7 +59,7 @@ def _request(url: str, token: str, *, method: str = "GET", payload: dict[str, An
         raise ValueError("GitHub API request payload exceeded the 1 MB safety limit")
     request = urllib.request.Request(url, data=body, method=method, headers={
         "Accept": "application/vnd.github+json", "Authorization": f"Bearer {token.strip()}",
-        "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "OPTIC-Research-Monitor/0.5.1",
+        "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "OPTIC-Research-Monitor/0.6.5",
         **({"Content-Type": "application/json"} if body is not None else {}),
     })
     try:
@@ -81,13 +88,42 @@ def _marker(item_id: str) -> str:
     digest = hashlib.sha256(stable_id.encode("utf-8")).hexdigest()[:20]
     return f"<!-- optic-signal:{digest} -->"
 
+def _escape_untrusted_markdown(value: str) -> str:
+    """Render external metadata as inert text, not Markdown, HTML or mentions."""
+    escaped = html.escape(value, quote=True)
+    escaped = re.sub(r"([\\`*_{}\[\]()#+\-.!|>~])", r"\\\1", escaped)
+    return escaped.replace("@", "@\u200b")
+
+
 def _safe_quote(value: str, limit: int) -> str:
+    if not isinstance(value, str):
+        value = str(value)
     value = value[:limit].replace("\x00", "")
-    return "\n".join("> " + line[:500] for line in value.splitlines()) or "> (not provided)"
+    lines = [_escape_untrusted_markdown(line[:500]) for line in value.splitlines()]
+    return "\n".join("> " + line for line in lines) or "> (not provided)"
 
 
 def _safe_inline(value: str, limit: int) -> str:
-    return re.sub(r"\s+", " ", value.replace("\x00", "")).strip()[:limit]
+    if not isinstance(value, str):
+        value = str(value)
+    normalized = re.sub(r"\s+", " ", value.replace("\x00", "")).strip()[:limit]
+    return _escape_untrusted_markdown(normalized)
+
+def _safe_http_link(value: str) -> str:
+    """Render a validated external HTTP(S) URL as an inertly delimited link."""
+    try:
+        parsed = urllib.parse.urlsplit(value)
+        _ = parsed.port
+    except (TypeError, ValueError):
+        return "`invalid source URL`"
+    if (parsed.scheme not in {"http", "https"} or not parsed.hostname
+            or parsed.username is not None or parsed.password is not None
+            or any(ord(char) < 32 or char.isspace() for char in value)):
+        return "`invalid source URL`"
+    # Parentheses and angle/bracket delimiters are percent-encoded so an
+    # untrusted URL cannot terminate the Markdown autolink or add a new link.
+    encoded = urllib.parse.quote(value, safe=":/?#@!$&'*,;=%._-~")
+    return f"<{html.escape(encoded, quote=True)}>"
 
 def publish_snapshot(snapshot: dict[str, Any], *, repository: str, token: str, min_score: int = 50, max_issues: int = 5, timeout: float = 20.0) -> dict[str, int]:
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
@@ -99,7 +135,13 @@ def publish_snapshot(snapshot: dict[str, Any], *, repository: str, token: str, m
         raise ValueError("min_score must be an integer from 0 to 100")
     if isinstance(max_issues, bool) or not isinstance(max_issues, int) or not 1 <= max_issues <= 20:
         raise ValueError("max_issues must be an integer from 1 to 20")
-    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or not 0 < timeout <= 180:
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+        raise ValueError("timeout must be greater than 0 and at most 180 seconds")
+    try:
+        timeout = float(timeout)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError("timeout must be greater than 0 and at most 180 seconds") from exc
+    if not math.isfinite(timeout) or not 0 < timeout <= 180:
         raise ValueError("timeout must be greater than 0 and at most 180 seconds")
     if not isinstance(snapshot, dict) or not isinstance(snapshot.get("items"), list):
         raise ValueError("snapshot must contain an items array")
@@ -140,7 +182,7 @@ def publish_snapshot(snapshot: dict[str, Any], *, repository: str, token: str, m
             f"**Published:** {published}  \n"
             f"**Authors:** {authors}  \n"
             f"**Triage score:** {score}/100 (keyword match only; not scientific validation)\n\n"
-            f"**Canonical record:** {item.get('url', '')}\n\n"
+            f"**Canonical record:** {_safe_http_link(str(item.get('url', '')))}\n\n"
             f"### Abstract (untrusted source text)\n{_safe_quote(str(item.get('summary', '')), 5000)}\n\n"
             f"### Matched terms\n{matched_terms}\n\n"
             "---\nThis issue was generated by the optional read-only OPTIC Research Monitor. "

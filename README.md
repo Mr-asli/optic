@@ -21,7 +21,7 @@ OPTIC is not a foundation model and does not claim to be AGI. Software infrastru
 
 ## What exists in this release
 
-OPTIC v0.5.2 is a branding-consistency patch on the v0.5.1 engineering release. This release expands OPTIC from the v0.4.0 runtime and independent research utilities into a tested, modular scientific and cognitive engineering baseline. It is still a prototype: its new modules provide bounded, inspectable behavior, not a complete theory of cognition or a general-intelligence claim.
+OPTIC v0.6.5 remains a validation candidate based on v0.6.4. The independent Research Agent and Research Monitor adapters reject HTTP redirects, require exact arXiv URL authorities, validate Atom identifiers against supported legacy and modern arXiv forms, and accept alternate links only when they resolve to the same paper. Both arXiv adapters apply a bounded Expat structural preflight and use defusedxml.ElementTree for final parsing, with DTD, entity, and external-entity processing explicitly prohibited. The memory import path now uses one explicit MemoryRecord decoder for JSON loading and legacy migration; this is a deliberate input-validation change, not a change to the record contract or consolidation policy. Knowledge Store changes are limited to preserving concrete record types in type annotations and do not alter persistence logic, concurrency, or history. No database schema, public knowledge contract, runtime read path, or Wake/Consolidation/Dreaming architecture change is included. The ResearchItem models remain general-purpose, and Agent and Monitor retain separate lifecycles and stores. OPTIC remains a research prototype; these controls improve bounded ingestion but do not establish scientific correctness or general intelligence.
 
 | Area | Implemented baseline | Not claimed |
 |---|---|---|
@@ -29,13 +29,13 @@ OPTIC v0.5.2 is a branding-consistency patch on the v0.5.1 engineering release. 
 | Runtime and memory | SQLite-backed default runtime, retained JSON compatibility, non-destructive JSON-to-SQLite migration | Resumable execution checkpoints or automatic long-term learning |
 | Model adapters | Deterministic mock, OpenAI-compatible adapter, native Ollama `/api/chat` adapter with timeouts, response bounds and model listing | Live compatibility with every Ollama deployment or every OpenAI-compatible endpoint |
 | Bounded agent runtime | Strict actions, host allow-list, approval gates, bounded context/output and SQLite audit journal | Safe arbitrary-code execution, hard in-process tool cancellation or replayable recovery |
-| Scientific knowledge | Typed Source, Document, Claim, Evidence, Hypothesis, Experiment, ExperimentResult, ScientificModel, Relationship and ResearchQuestion records; versioned SQLite and evidence-gated status transitions | Automatic truth verification or evidence quality inferred from metadata alone |
+| Scientific knowledge | Typed Source, Document, Claim, Evidence, Hypothesis, Experiment, ExperimentResult, ScientificModel, Relationship and ResearchQuestion records; schema-3 SQLite with append-only commit audit context and Evidence pins to exact Claim/Document/Source versions | Automatic truth verification, calibrated evidence strength, or domain-independent scientific validation |
 | Discovery engine | Eight-stage workflow with source-linked artifacts, safe mathematical syntax checks, experiment/result linking and audit reports | Autonomous scientific discovery, experimental execution or semantic paper comprehension |
 | Scientific domains | Tested SI units and bounded computation primitives for neuroscience, physics, mathematics, electromagnetism, molecular biology and complexity | Full-scale scientific simulators or complete domain theories |
 | Cognition | Observation intake, provenance-aware world facts, contradiction retention, rule-based inference, dependency planning, heuristic metacognition, feedback ledger and allow-listed operators | Human-like cognition, model training, consciousness or AGI |
 | Constructive improvement | Baseline/candidate evaluation, repetition/generalization/robustness/security/compatibility gates, human-approved capability versioning and rollback references | Autonomous production self-modification or execution of untrusted generated code |
 | Research Monitor | arXiv, Crossref, OpenAlex and Semantic Scholar metadata adapters, keyword triage, JSON/HTML snapshots, durable SQLite change history and optional Issue publishing | Scientific-quality assessment, full-text verification or code execution |
-| Independent Research Agent | Its own search/assessment/store/review lifecycle over arXiv, Crossref, OpenAlex and Semantic Scholar | Merged Monitor responsibilities, validated scientific reasoning or repository mutation |
+| Independent Research Agent | Its own search/assessment/store/review lifecycle over arXiv, Crossref, OpenAlex and Semantic Scholar; bounded agenda-cycle CLI and read-only scheduled arXiv workflow | Merged Monitor responsibilities, validated scientific reasoning, persistent cross-run review state in Actions, or repository mutation |
 | Engineering | Automated tests, packaging, security boundaries, CI, architecture and subsystem documentation | Production qualification for every deployment or external provider |
 
 External services remain optional and read-only at the research-source boundary. Automated tests validate parsers, contracts, failure paths and deterministic behavior; they do not prove that a live provider is reachable from every environment. The Ollama adapter is implemented, but a live Ollama server was not available in the build environment for an end-to-end model invocation. No AGI capability is claimed.
@@ -74,16 +74,30 @@ The Research Monitor is OPTIC's scheduled research radar and remains outside the
 
 - Both can retrieve public metadata from arXiv, Crossref, OpenAlex and Semantic Scholar.
 - Source transport is bounded by HTTPS host allow-lists, response-size caps, timeouts, transient retry limits and normalized errors.
-- The Monitor applies explainable keyword triage, produces portable versioned JSON and an offline HTML dashboard, and records new/updated metadata in a durable SQLite change-history database.
+- The Monitor applies explainable keyword triage, produces portable versioned JSON and an offline HTML dashboard, and records new/updated metadata in a SQLite change-history database. A local database remains persistent while its file is retained; the scheduled Actions workflow transfers state using a temporary Actions cache and uploads 30-day artifacts, not a permanent archive.
 - The Agent stores candidates, transparent relevance assessments and human review decisions in its own SQLite database.
 - The Monitor may create GitHub Issues only when explicitly configured; workflow permissions separate read-only discovery from notification publishing.
 - Neither workflow downloads or executes papers, notebooks, repositories or retrieved code, and neither changes cognitive memory or source files.
 
 Monitor relevance and Agent relevance are triage signals, not scientific-quality, novelty, truth or AGI-impact scores. Abstracts and metadata can be incomplete or incorrect. Human review is required before a finding influences design. See [Research Monitor architecture](docs/research-monitor/ARCHITECTURE.md), [operations](docs/research-monitor/OPERATIONS.md), and [Research Agent guide](docs/research-agent/USAGE.md).
 
+
+## OPTIC Open Frontier
+
+Open Frontier is the repository's global participation and research process, not a custom web platform or a second Core. It uses GitHub Issues, Discussions, and pull requests to connect researchers, engineers, domain experts, and documentation contributors.
+
+- **Research Gateway:** questions, hypotheses, literature analyses, experiments, replications, and negative results.
+- **Engineering Gateway:** defects, contracts, implementation, tests, security, and architecture.
+- **Domain Expert Gateway:** assumptions, methods, measurement, validity conditions, and specialist review.
+- **Documentation Gateway:** technical explanations, reproducibility, and contributor onboarding.
+
+Research merit and Core integration suitability are independent decisions. A result may be validated within a stated scope and remain outside Core. Core stays the authoritative owner of scientific knowledge; Frontier retains participation and review history and links accepted records to their Core IDs. No duplicate scientific database, contributor leaderboard, or Frontier Lab is introduced in this release.
+
+Start with the [Open Frontier charter](docs/frontier/CHARTER.md), [ownership boundaries](docs/frontier/BOUNDARIES.md), [lifecycle](docs/frontier/LIFECYCLE.md), [gateway guide](docs/frontier/GATEWAYS.md), and [four anchor Issue drafts](docs/frontier/ANCHOR-ISSUES.md). Maintainers must enable GitHub Discussions and choose categories in repository settings; those settings are not encoded in this source archive.
+
 ## <img src="assets/branding/optic-mark.svg" width="20" height="20" alt="" /> Quick start
 
-Requirements: Python 3.11 or newer. The runtime package uses the Python standard library; development tools are optional.
+Requirements: Python 3.11 or newer. The runtime primarily uses the Python standard library, with defusedxml>=0.7.1,<0.8 as its XML security dependency. Development tools are optional. The distribution is named `optic-research-monitor` for packaging continuity and contains four import packages: `optic_core`, `optic_research_common`, `optic_research_agent`, and `optic_research_monitor`.
 
 ```bash
 python -m venv .venv
@@ -155,10 +169,16 @@ optic-research-agent run --profile examples/research-agent-profile.json \
   --database research-agent.sqlite3 --source arxiv --query "memory consolidation and long-horizon reasoning"
 # Or choose --source crossref, openalex, or semantic-scholar.
 optic-research-agent list --database research-agent.sqlite3
-optic-research-agent review --database research-agent.sqlite3 --item-id ARXIV_ID --status accepted
+optic-research-agent review --database research-agent.sqlite3 --item-id ARXIV_ID --status accepted \
+  --reviewer "your-handle" --rationale "Reviewed the paper and recorded the limitations."
+
+# Run a bounded cycle over the profile's open questions and research areas.
+optic-research-agent cycle --profile examples/research-agent-profile.json \
+  --database research-agent.sqlite3 --source arxiv --max-queries 10 --limit 20 \
+  --output research-cycle.json
 ```
 
-The agent plans additional queries from `open_questions` and `research_areas` when invoked through its Python `run_cycle()` API. Its default scoring is transparent keyword overlap with deliberately low confidence. For stronger analysis, inject a separately evaluated `ResearchAnalyst`; the package does not depend on OPTIC Core or any model provider. It stores candidates only and requires explicit human review.
+The agent plans additional queries from `open_questions` and `research_areas` through both `run_cycle()` and the `cycle` CLI. The scheduled `.github/workflows/research-agent.yml` is read-only and archives per-run candidate metadata plus the per-run SQLite database for 30 days; GitHub-hosted runners do not preserve review state automatically across runs. Its default scoring is transparent keyword overlap with deliberately low confidence. For stronger analysis, inject a separately evaluated `ResearchAnalyst`; the package does not depend on OPTIC Core or any model provider. It stores candidates only and requires explicit human review.
 
 ### Optional GitHub notifications
 
@@ -181,7 +201,7 @@ The publisher creates Issues only. It never changes source files, branches, comm
 
 ```text
 .
-├── .github/                 # CI, scheduled research workflow, issue/PR templates
+├── .github/                 # CI, scheduled research workflows, Frontier issue forms
 ├── assets/                  # Approved 3D mark, branding derivatives, diagrams
 │   └── branding/            # Optimized icon, web, banner, and social-preview files
 ├── config/                  # Human-review research monitor configuration
@@ -191,6 +211,7 @@ The publisher creates Issues only. It never changes source files, branches, comm
 │   ├── cognition/           # Cognitive component baseline and limitations
 │   ├── development/         # Testing, release, and validation evidence
 │   ├── discovery/           # Eight-stage scientific discovery pipeline
+│   ├── frontier/            # Open Frontier charter, boundaries, lifecycle and gateways
 │   ├── improvement/         # Controlled capability-evaluation workflow
 │   ├── knowledge/           # Scientific records, evidence, and provenance
 │   ├── providers/           # Model-provider adapter contracts and Ollama
@@ -219,7 +240,7 @@ The publisher creates Issues only. It never changes source files, branches, comm
 - **M4 — Adaptive cognition:** research-dependent persistence, adaptation, and longitudinal evaluation.
 - **M5 — Generality evaluation:** cross-domain, transfer, and long-horizon evaluation; no assumed AGI outcome.
 
-See [ROADMAP.md](ROADMAP.md), the [0.5.1 independent audit report](docs/audit/SECOND-PASS-AUDIT-0.5.1.md), the [file-by-file classification register](docs/audit/FILE-CLASSIFICATION-0.5.1.md), the [0.5.1 validation report](docs/development/VALIDATION-REPORT-0.5.1.md), the [0.5.0 validation report](docs/development/VALIDATION-REPORT-0.5.0.md), and the [0.4.0 baseline report](docs/development/VALIDATION-REPORT-0.4.0.md). A milestone is not complete because folders or code exist: it needs working behavior, tests, acceptance evidence, documented limitations, and reproducibility.
+See [ROADMAP.md](ROADMAP.md), the [0.6.5 validation report](docs/development/VALIDATION-REPORT-0.6.5.md), [0.6.4 validation report](docs/development/VALIDATION-REPORT-0.6.4.md), [0.6.1 validation report](docs/development/VALIDATION-REPORT-0.6.1.md), and [0.6.0 validation report](docs/development/VALIDATION-REPORT-0.6.0.md), the [0.5.2 historical review](docs/development/FINAL-WHOLE-PROJECT-REVIEW-0.5.2.md), the [0.5.1 independent audit report](docs/audit/SECOND-PASS-AUDIT-0.5.1.md), the [file-by-file classification register](docs/audit/FILE-CLASSIFICATION-0.5.1.md), the [0.5.1 validation report](docs/development/VALIDATION-REPORT-0.5.1.md), the [0.5.0 validation report](docs/development/VALIDATION-REPORT-0.5.0.md), and the [0.4.0 baseline report](docs/development/VALIDATION-REPORT-0.4.0.md). A milestone is not complete because folders or code exist: it needs working behavior, tests, acceptance evidence, documented limitations, and reproducibility.
 
 ## Engineering principles
 

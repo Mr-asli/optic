@@ -4,11 +4,11 @@ from .models import (
     Hypothesis, HypothesisStatus, KnowledgeRecord, Relationship, ResearchQuestion,
     ResultOutcome, ScientificModel, Source,
 )
-from .sqlite_store import ScientificKnowledgeStore
+from .sqlite_store import KnowledgeVersionEntry, ScientificKnowledgeStore
 
 __all__ = [
     "Claim", "Document", "Evidence", "EvidencePolarity", "Experiment",
     "ExperimentResult", "Hypothesis", "HypothesisStatus", "KnowledgeRecord",
     "Relationship", "ResearchQuestion", "ResultOutcome", "ScientificModel",
-    "Source", "ScientificKnowledgeStore",
+    "Source", "KnowledgeVersionEntry", "ScientificKnowledgeStore",
 ]

@@ -78,7 +78,10 @@ class SQLiteMemoryStore:
             tags, metadata = json.loads(row[4]), json.loads(row[5])
             if not isinstance(tags, list) or not isinstance(metadata, dict):
                 raise ValueError("invalid tags or metadata shape")
-            return MemoryRecord(row[0], row[1], row[2], row[3], tuple(tags), metadata)
+            record = MemoryRecord(row[0], row[1], row[2], row[3], tuple(tags), metadata)
+            if not isinstance(row[6], str) or record.content_digest != row[6]:
+                raise ValueError("content digest does not match stored memory content")
+            return record
         except (TypeError, ValueError, json.JSONDecodeError, RecursionError) as exc:
             raise PersistenceError("SQLite memory record failed integrity validation") from exc
 
@@ -86,7 +89,7 @@ class SQLiteMemoryStore:
         with self._lock:
             try:
                 with closing(self._connect()) as db, db:
-                    rows = db.execute("SELECT record_id,content,source,created_at,tags_json,metadata_json FROM optic_memories ORDER BY rowid").fetchall()
+                    rows = db.execute("SELECT record_id,content,source,created_at,tags_json,metadata_json,content_digest FROM optic_memories ORDER BY rowid").fetchall()
                 records = [self._row_to_record(row) for row in rows]
                 self._materialize(records)
                 return records
@@ -123,19 +126,20 @@ class SQLiteMemoryStore:
             try:
                 with closing(self._connect()) as db, db:
                     db.execute("BEGIN IMMEDIATE")
-                    rows = db.execute("SELECT record_id,content,source,created_at,tags_json,metadata_json FROM optic_memories ORDER BY rowid").fetchall()
+                    rows = db.execute("SELECT record_id,content,source,created_at,tags_json,metadata_json,content_digest FROM optic_memories ORDER BY rowid").fetchall()
                     current = [self._row_to_record(row) for row in rows]
                     merged = _merge_records(current, batch, max_incoming_records)
                     self._materialize(merged)
-                    db.execute("DELETE FROM optic_memories")
-                    db.executemany("""INSERT INTO optic_memories
-                        (record_id,content,source,created_at,tags_json,metadata_json,content_digest)
-                        VALUES(?,?,?,?,?,?,?)""", [
-                        (r.record_id, r.content, r.source, r.created_at,
-                         json.dumps(list(r.tags), ensure_ascii=False, allow_nan=False),
-                         json.dumps(json_compatible(r.metadata), ensure_ascii=False, allow_nan=False), r.content_digest)
-                        for r in merged
-                    ])
+                    if merged != current:
+                        db.execute("DELETE FROM optic_memories")
+                        db.executemany("""INSERT INTO optic_memories
+                            (record_id,content,source,created_at,tags_json,metadata_json,content_digest)
+                            VALUES(?,?,?,?,?,?,?)""", [
+                            (r.record_id, r.content, r.source, r.created_at,
+                             json.dumps(list(r.tags), ensure_ascii=False, allow_nan=False),
+                             json.dumps(json_compatible(r.metadata), ensure_ascii=False, allow_nan=False), r.content_digest)
+                            for r in merged
+                        ])
                     db.commit()
                     return merged
             except PersistenceError:
@@ -167,7 +171,7 @@ class SQLiteMemoryStore:
                     if marker is not None and marker[0] == source_digest:
                         return False
                     rows = db.execute(
-                        "SELECT record_id,content,source,created_at,tags_json,metadata_json "
+                        "SELECT record_id,content,source,created_at,tags_json,metadata_json,content_digest "
                         "FROM optic_memories ORDER BY rowid"
                     ).fetchall()
                     current = [self._row_to_record(row) for row in rows]

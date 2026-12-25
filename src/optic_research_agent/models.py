@@ -125,6 +125,8 @@ class Assessment:
     created_at: str = field(default_factory=utc_now)
 
     def __post_init__(self) -> None:
+        if not isinstance(self.item, ResearchItem):
+            raise TypeError("assessment item must be a ResearchItem")
         for name, value in (("relevance", self.relevance), ("confidence", self.confidence)):
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 <= value <= 1:
                 raise ValueError(f"{name} must be finite and between zero and one")
@@ -137,8 +139,14 @@ class Assessment:
             if not isinstance(values, (tuple, list)) or len(values) > 100 or any(not isinstance(x, str) or len(x) > 2_000 for x in values):
                 raise ValueError(f"{name} must be a bounded sequence of strings")
             object.__setattr__(self, name, tuple(values))
+        if not isinstance(self.status, str):
+            raise TypeError("assessment status must be text")
         if self.status not in {"candidate", "reviewed", "accepted", "rejected", "deferred"}:
             raise ValueError("invalid assessment status")
+        if not isinstance(self.created_at, str):
+            raise TypeError("assessment created_at must be text")
+        if not self.created_at.strip() or len(self.created_at) > 100:
+            raise ValueError("assessment created_at must be non-empty bounded text")
 
 
 class ResearchSource(Protocol):

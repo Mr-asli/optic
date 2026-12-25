@@ -4,13 +4,38 @@ from __future__ import annotations
 import ast
 import math
 import operator
-from typing import Mapping
+from typing import Callable, Mapping
 
 _FUNCTIONS = {"abs": abs, "sqrt": math.sqrt, "sin": math.sin, "cos": math.cos,
               "tan": math.tan, "log": math.log, "exp": math.exp}
-_BINOPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
-           ast.Div: operator.truediv, ast.Pow: operator.pow, ast.Mod: operator.mod}
-_UNARY = {ast.UAdd: operator.pos, ast.USub: operator.neg}
+
+
+def _binary_operation(node: ast.operator) -> Callable[[float, float], float] | None:
+    match node:
+        case ast.Add():
+            return operator.add
+        case ast.Sub():
+            return operator.sub
+        case ast.Mult():
+            return operator.mul
+        case ast.Div():
+            return operator.truediv
+        case ast.Pow():
+            return operator.pow
+        case ast.Mod():
+            return operator.mod
+        case _:
+            return None
+
+
+def _unary_operation(node: ast.unaryop) -> Callable[[float], float] | None:
+    match node:
+        case ast.UAdd():
+            return operator.pos
+        case ast.USub():
+            return operator.neg
+        case _:
+            return None
 
 
 def _evaluate(node: ast.AST, variables: Mapping[str, float], depth: int = 0) -> float:
@@ -22,14 +47,14 @@ def _evaluate(node: ast.AST, variables: Mapping[str, float], depth: int = 0) -> 
         result = float(node.value)
     elif isinstance(node, ast.Name) and node.id in variables:
         result = float(variables[node.id])
-    elif isinstance(node, ast.BinOp) and type(node.op) in _BINOPS:
+    elif isinstance(node, ast.BinOp) and (operation := _binary_operation(node.op)) is not None:
         left = _evaluate(node.left, variables, depth + 1)
         right = _evaluate(node.right, variables, depth + 1)
         if isinstance(node.op, ast.Pow) and abs(right) > 100:
             raise ValueError("exponent magnitude exceeds 100")
-        result = float(_BINOPS[type(node.op)](left, right))
-    elif isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY:
-        result = float(_UNARY[type(node.op)](_evaluate(node.operand, variables, depth + 1)))
+        result = float(operation(left, right))
+    elif isinstance(node, ast.UnaryOp) and (operation := _unary_operation(node.op)) is not None:
+        result = float(operation(_evaluate(node.operand, variables, depth + 1)))
     elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _FUNCTIONS and not node.keywords and len(node.args) == 1:
         result = float(_FUNCTIONS[node.func.id](_evaluate(node.args[0], variables, depth + 1)))
     else:

@@ -67,16 +67,21 @@ class BoundedAgent:
             raise ValueError("approved_tools must be a frozenset of tool names")
         if len(goal) + 500 > self.max_context_chars:
             raise ValueError("goal exceeds the configured planner context budget")
-        if self.journal is not None and (not isinstance(run_id, str) or not run_id.strip() or len(run_id) > 128):
-            raise ValueError("run_id is required and must be bounded when journaling is enabled")
+        journal_run_id: str | None = None
+        if self.journal is not None:
+            if not isinstance(run_id, str) or not run_id.strip() or len(run_id) > 128:
+                raise ValueError("run_id is required and must be bounded when journaling is enabled")
+            journal_run_id = run_id
         event_sequence = 0
         def emit(event_type: str, detail: str) -> bool:
             nonlocal event_sequence
             if self.journal is None:
                 return True
+            if journal_run_id is None:
+                return False
             event_sequence += 1
             try:
-                self.journal.append(run_id, event_sequence, event_type, detail)
+                self.journal.append(journal_run_id, event_sequence, event_type, detail)
                 return True
             except Exception:
                 return False

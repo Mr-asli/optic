@@ -107,7 +107,11 @@ class ResearchChangeTracker:
                         old_source, old_version, old_digest, old_payload, first_seen = previous
                         if old_source != item.source:
                             raise RuntimeError(f"monitor record ID {item.id!r} changed source identity")
+                        if hashlib.sha256(old_payload.encode("utf-8")).hexdigest() != old_digest:
+                            raise ValueError("stored research item payload failed fingerprint validation")
                         old_data = json.loads(old_payload)
+                        if not isinstance(old_data, dict):
+                            raise ValueError("stored research item payload has an invalid shape")
                         changed_fields = tuple(sorted(key for key in normalized if normalized[key] != old_data.get(key)))
                         if digest == old_digest:
                             change_type, version = "unchanged", int(old_version)

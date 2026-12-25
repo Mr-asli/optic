@@ -4,11 +4,84 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Iterable, Protocol
 
 from ..contracts import MemoryRecord, json_compatible
 from ..errors import PersistenceError
+
+
+_MEMORY_RECORD_FIELDS = frozenset({
+    "record_id", "content", "source", "created_at", "tags", "metadata",
+})
+
+
+def _memory_record_from_mapping(item: object) -> MemoryRecord:
+    """Decode an untrusted JSON object using the MemoryRecord contract.
+
+    Required fields and every optional field are validated before construction.
+    This function is shared by the JSON reader and the legacy migration path so
+    both import surfaces accept and reject the same payloads.
+    """
+    if not isinstance(item, dict):
+        raise PersistenceError("memory record must be an object")
+
+    fields: dict[str, object] = {}
+    for key, value in item.items():
+        if not isinstance(key, str):
+            raise PersistenceError("memory record keys must be strings")
+        fields[key] = value
+
+    unknown = sorted(set(fields) - _MEMORY_RECORD_FIELDS)
+    if unknown:
+        raise PersistenceError(f"memory record contains unknown fields: {unknown!r}")
+
+    def required_text(name: str) -> str:
+        value = fields.get(name)
+        if not isinstance(value, str) or not value.strip():
+            raise PersistenceError(f"memory record field {name!r} must be non-empty text")
+        return value
+
+    record_id = required_text("record_id")
+    content = required_text("content")
+    source = required_text("source")
+
+    tags_value = fields.get("tags", ())
+    if not isinstance(tags_value, (list, tuple)):
+        raise PersistenceError("memory record field 'tags' must be an array of non-empty strings")
+    validated_tags: list[str] = []
+    for tag in tags_value:
+        if not isinstance(tag, str) or not tag.strip():
+            raise PersistenceError("memory record field 'tags' must contain only non-empty strings")
+        validated_tags.append(tag)
+
+    metadata_value = fields.get("metadata", {})
+    if not isinstance(metadata_value, Mapping):
+        raise PersistenceError("memory record field 'metadata' must be an object")
+    validated_metadata: dict[str, object] = {}
+    for key, value in metadata_value.items():
+        if not isinstance(key, str):
+            raise PersistenceError("memory record metadata keys must be strings")
+        validated_metadata[key] = value
+
+    try:
+        if "created_at" in fields:
+            created_at_value = fields["created_at"]
+            if not isinstance(created_at_value, str):
+                raise PersistenceError("memory record field 'created_at' must be text")
+            # The constructor validates nested JSON compatibility and detaches
+            # the metadata from the input.
+            return MemoryRecord(
+                record_id=record_id, content=content, source=source,
+                created_at=created_at_value, tags=tuple(validated_tags), metadata=validated_metadata,
+            )
+        return MemoryRecord(
+            record_id=record_id, content=content, source=source,
+            tags=tuple(validated_tags), metadata=validated_metadata,
+        )
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise PersistenceError(f"memory record fields are invalid: {exc}") from exc
 
 
 class MemoryStore(Protocol):
@@ -45,14 +118,9 @@ class JsonMemoryStore:
                 raise ValueError("memory document must be an object")
             if isinstance(payload.get("schema_version"), bool) or payload.get("schema_version") != self.SCHEMA_VERSION or not isinstance(payload.get("records"), list):
                 raise ValueError("unsupported memory schema")
-            records = []
+            records: list[MemoryRecord] = []
             for item in payload["records"]:
-                if not isinstance(item, dict):
-                    raise ValueError("each memory record must be an object")
-                tags = item.get("tags", ())
-                if not isinstance(tags, (list, tuple)):
-                    raise ValueError("memory tags must be an array")
-                records.append(MemoryRecord(**{**item, "tags": tuple(tags)}))
+                records.append(_memory_record_from_mapping(item))
             self._validate_limits(records)
             ids = [record.record_id for record in records]
             if len(ids) != len(set(ids)):
@@ -125,32 +193,114 @@ class Consolidator:
         atomic_merge = getattr(self.store, "merge", None)
         if getattr(self.store, "supports_atomic_merge", False) is True and callable(atomic_merge):
             return atomic_merge(incoming, max_incoming_records=self.max_incoming_records)
-        accepted = _merge_records(self.store.load(), incoming, self.max_incoming_records)
-        self.store.save(accepted)
+        current = self.store.load()
+        accepted = _merge_records(current, incoming, self.max_incoming_records)
+        if accepted != current:
+            self.store.save(accepted)
         return accepted
+
+
+def _conflict(code: str, record_id: str, field: str, previous: object, incoming: object) -> PersistenceError:
+    return PersistenceError(
+        f"{code}: record_id={record_id!r}, field={field!r}, "
+        f"previous={previous!r}, incoming={incoming!r}"
+        + (" (different source)" if field == "source" else ""),
+        code=code, record_id=record_id, field=field,
+        previous=previous, incoming=incoming,
+    )
+
+
+def _user_metadata(metadata: object) -> dict:
+    """Return user-authored metadata, excluding the reserved generated ledger."""
+    value = json_compatible(metadata)
+    if not isinstance(value, dict):
+        raise PersistenceError("memory metadata must be an object")
+    value.pop("duplicate_provenance", None)
+    return value
+
+
+def _provenance(metadata: object, *, record_id: str) -> list[dict]:
+    value = json_compatible(metadata)
+    if not isinstance(value, dict):
+        raise PersistenceError("memory metadata must be an object")
+    entries = value.get("duplicate_provenance", [])
+    if not isinstance(entries, list):
+        raise PersistenceError(f"stored duplicate provenance for {record_id!r} must be an array")
+    seen: set[str] = set()
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("record_id"), str) or not entry["record_id"].strip():
+            raise PersistenceError(f"stored duplicate provenance entry is invalid for {record_id!r}")
+        if entry["record_id"] in seen:
+            raise PersistenceError(f"duplicate provenance contains repeated identity {entry['record_id']!r}")
+        seen.add(entry["record_id"])
+    return entries
+
+
+def _alias_payload(record: MemoryRecord) -> dict:
+    return {
+        "record_id": record.record_id,
+        "source": record.source,
+        "created_at": record.created_at,
+        "tags": list(record.tags),
+        "metadata": _user_metadata(record.metadata),
+    }
+
+
+def _record_fields(record: MemoryRecord) -> dict:
+    return {
+        "content": record.content,
+        "source": record.source,
+        "created_at": record.created_at,
+        "tags": list(record.tags),
+        "metadata": _user_metadata(record.metadata),
+    }
 
 
 def _merge_records(current: list[MemoryRecord], incoming: Iterable[MemoryRecord],
                    max_incoming_records: int) -> list[MemoryRecord]:
-    """Pure deterministic consolidation shared by transactional stores."""
+    """Pure deterministic consolidation with fail-closed identity semantics.
+
+    ``duplicate_provenance`` is a reserved, engine-maintained ledger stored in
+    the existing metadata JSON field for schema compatibility. It is excluded
+    from user-metadata comparisons and replay payloads.
+    """
     accepted = list(current)
-    id_to_index: dict[str, int] = {}
+    # Identity namespace includes canonical IDs and all generated aliases.
+    identity_to_index: dict[str, int] = {}
+    canonical_ids: set[str] = set()
     digest_to_index: dict[str, int] = {}
+
     for index, record in enumerate(accepted):
-        id_to_index[record.record_id] = index
-        digest_to_index[record.content_digest] = index
-        provenance = record.metadata.get("duplicate_provenance", ())
-        if not isinstance(provenance, (list, tuple)):
-            raise PersistenceError("stored duplicate provenance must be an array")
-        for entry in provenance:
-            if not hasattr(entry, "get"):
-                raise PersistenceError("stored duplicate provenance entry is invalid")
-            if not isinstance(entry.get("record_id"), str):
-                raise PersistenceError("stored duplicate provenance entry is invalid")
-            prior = id_to_index.get(entry["record_id"])
+        if record.record_id in identity_to_index:
+            owner_index = identity_to_index[record.record_id]
+            owner = accepted[owner_index]
+            raise _conflict("IDENTITY_COLLISION", record.record_id, "record_id",
+                            {"record_id": owner.record_id, "role": "canonical-or-alias"},
+                            {"record_id": record.record_id, "role": "canonical"})
+        identity_to_index[record.record_id] = index
+        canonical_ids.add(record.record_id)
+        prior_digest = digest_to_index.get(record.content_digest)
+        if prior_digest is None:
+            digest_to_index[record.content_digest] = index
+        entries = _provenance(record.metadata, record_id=record.record_id)
+        for entry in entries:
+            alias_id = entry["record_id"]
+            prior = identity_to_index.get(alias_id)
+            if alias_id == record.record_id:
+                raise _conflict("IDENTITY_COLLISION", alias_id, "record_id",
+                                {"record_id": record.record_id, "role": "canonical"},
+                                {"record_id": alias_id, "role": "alias"})
             if prior is not None and prior != index:
-                raise PersistenceError("duplicate provenance record ID maps to multiple records")
-            id_to_index[entry["record_id"]] = index
+                owner = accepted[prior]
+                raise _conflict("IDENTITY_COLLISION", alias_id, "record_id",
+                                {"record_id": owner.record_id, "role": "canonical-or-alias"},
+                                {"record_id": record.record_id, "role": "alias"})
+            if alias_id in canonical_ids:
+                raise _conflict("IDENTITY_COLLISION", alias_id, "record_id",
+                                {"record_id": alias_id, "role": "canonical"},
+                                {"record_id": record.record_id, "role": "alias"})
+            identity_to_index[alias_id] = index
+
     processed = 0
     for record in incoming:
         processed += 1
@@ -158,50 +308,60 @@ def _merge_records(current: list[MemoryRecord], incoming: Iterable[MemoryRecord]
             raise PersistenceError("incoming consolidation batch exceeds the configured limit")
         if not isinstance(record, MemoryRecord):
             raise PersistenceError("consolidation accepts MemoryRecord instances only")
-        existing_id_index = id_to_index.get(record.record_id)
-        if existing_id_index is not None:
-            existing = accepted[existing_id_index]
-            if existing.content_digest != record.content_digest:
-                raise PersistenceError(f"record ID conflict: {record.record_id!r} already refers to different content")
+
+        existing_index = identity_to_index.get(record.record_id)
+        if existing_index is not None:
+            existing = accepted[existing_index]
             if existing.record_id == record.record_id:
-                if existing.source != record.source:
-                    raise PersistenceError(f"record ID conflict: {record.record_id!r} already refers to a different source")
-            else:
-                metadata = json_compatible(existing.metadata)
-                provenance = metadata.get("duplicate_provenance", [])
-                if not isinstance(provenance, list):
-                    raise PersistenceError("stored duplicate provenance must be an array")
-                matching = [entry for entry in provenance if isinstance(entry, dict) and entry.get("record_id") == record.record_id]
-                if matching and matching[0].get("source") != record.source:
-                    raise PersistenceError(f"record ID conflict: {record.record_id!r} already refers to a different source")
-                if not matching:
-                    provenance.append({"record_id": record.record_id, "source": record.source,
-                        "created_at": record.created_at, "tags": list(record.tags), "metadata": json_compatible(record.metadata)})
-                    metadata["duplicate_provenance"] = provenance
-                    accepted[existing_id_index] = MemoryRecord(existing.record_id, existing.content, existing.source,
-                        existing.created_at, existing.tags, metadata)
+                # A canonical identity must not be reinterpreted as an alias.
+                if existing.content_digest != record.content_digest:
+                    raise _conflict("METADATA_CONFLICT", record.record_id, "content",
+                                    existing.content, record.content)
+                old_fields, new_fields = _record_fields(existing), _record_fields(record)
+                for field_name in ("source", "created_at", "tags", "metadata"):
+                    if old_fields[field_name] != new_fields[field_name]:
+                        raise _conflict("METADATA_CONFLICT", record.record_id, field_name,
+                                        old_fields[field_name], new_fields[field_name])
+                continue
+
+            # A canonical record reusing an alias identity with different
+            # content is an identity collision, not a provenance replay.
+            if existing.content_digest != record.content_digest:
+                raise _conflict("IDENTITY_COLLISION", record.record_id, "record_id",
+                                existing.content_digest, record.content_digest)
+            # Existing alias: compare its complete provenance payload.
+            entries = _provenance(existing.metadata, record_id=existing.record_id)
+            matching = next((entry for entry in entries if entry["record_id"] == record.record_id), None)
+            if matching is None:
+                raise _conflict("IDENTITY_COLLISION", record.record_id, "record_id",
+                                "mapped identity without provenance", _alias_payload(record))
+            expected = _alias_payload(record)
+            if matching != expected:
+                keys = ("source", "created_at", "tags", "metadata")
+                field_name = next((key for key in keys if matching.get(key) != expected.get(key)), "provenance")
+                raise _conflict("PROVENANCE_CONFLICT", record.record_id, field_name,
+                                matching.get(field_name), expected.get(field_name))
             continue
+
         duplicate_index = digest_to_index.get(record.content_digest)
         if duplicate_index is not None:
             canonical = accepted[duplicate_index]
+            entries = _provenance(canonical.metadata, record_id=canonical.record_id)
+            # The global identity map was checked above, so this is a new alias.
+            entries.append(_alias_payload(record))
             metadata = json_compatible(canonical.metadata)
-            provenance = metadata.get("duplicate_provenance", [])
-            if not isinstance(provenance, list):
-                raise PersistenceError("stored duplicate provenance must be an array")
-            matching = [entry for entry in provenance if isinstance(entry, dict) and entry.get("record_id") == record.record_id]
-            if matching:
-                if matching[0].get("source") != record.source:
-                    raise PersistenceError(f"record ID conflict: {record.record_id!r} already refers to a different source")
-            else:
-                provenance.append({"record_id": record.record_id, "source": record.source,
-                    "created_at": record.created_at, "tags": list(record.tags), "metadata": json_compatible(record.metadata)})
-            metadata["duplicate_provenance"] = provenance
-            accepted[duplicate_index] = MemoryRecord(canonical.record_id, canonical.content, canonical.source,
-                canonical.created_at, canonical.tags, metadata)
-            id_to_index[record.record_id] = duplicate_index
+            metadata["duplicate_provenance"] = entries
+            accepted[duplicate_index] = MemoryRecord(
+                canonical.record_id, canonical.content, canonical.source,
+                canonical.created_at, canonical.tags, metadata,
+            )
+            identity_to_index[record.record_id] = duplicate_index
             continue
+
         index = len(accepted)
         accepted.append(record)
-        id_to_index[record.record_id] = index
+        identity_to_index[record.record_id] = index
+        canonical_ids.add(record.record_id)
         digest_to_index[record.content_digest] = index
+
     return accepted

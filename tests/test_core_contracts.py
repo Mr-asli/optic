@@ -52,3 +52,48 @@ def test_contract_metadata_is_recursively_immutable_and_detached():
 def test_contract_metadata_rejects_non_finite_numbers():
     with pytest.raises(ContractError):
         MemoryRecord("m", "fact", "test", metadata={"score": float("nan")})
+
+
+def test_model_and_task_request_validate_all_required_fields():
+    from optic_core.contracts import ModelRequest
+    for constructor, kwargs in (
+        (TaskRequest, {"task_id": " ", "prompt": "p"}),
+        (TaskRequest, {"task_id": "t", "prompt": " ", "context": [1]}),
+        (TaskRequest, {"task_id": "t", "prompt": "p", "metadata": {1: "bad"}}),
+        (ModelRequest, {"task_id": " ", "prompt": "p"}),
+        (ModelRequest, {"task_id": "t", "prompt": " ", "context": [1]}),
+        (ModelRequest, {"task_id": "t", "prompt": "p", "metadata": {1: "bad"}}),
+    ):
+        with pytest.raises(ContractError):
+            constructor(**kwargs)
+
+
+def test_model_response_rejects_bad_usage_metadata_and_finish_reason():
+    for kwargs in (
+        {"usage": []}, {"usage": {"tokens": True}}, {"usage": {"tokens": -1}},
+        {"metadata": {1: "bad"}}, {"finish_reason": " "}, {"provider": " "},
+        {"model": " "}, {"content": 5},
+    ):
+        payload = {"content": "ok", "provider": "p", "model": "m"}
+        payload.update(kwargs)
+        with pytest.raises(ContractError):
+            ModelResponse(**payload)
+
+
+def test_memory_and_dream_proposal_validate_metadata_and_provenance():
+    from optic_core.contracts import DreamProposal, json_compatible
+    for kwargs in (
+        {"record_id": "", "content": "c", "source": "s"},
+        {"record_id": "r", "content": "", "source": "s"},
+        {"record_id": "r", "content": "c", "source": "s", "tags": [""]},
+        {"record_id": "r", "content": "c", "source": "s", "metadata": {1: "x"}},
+    ):
+        with pytest.raises(ContractError):
+            MemoryRecord(**kwargs)
+    with pytest.raises(ContractError):
+        DreamProposal("id", ("a",), "hypothesis", "rationale")
+    with pytest.raises(ContractError):
+        DreamProposal("id", ("a", "a"), "hypothesis", "rationale")
+    with pytest.raises(ContractError):
+        DreamProposal("id", ("a", "b"), "hypothesis", "rationale", status="validated")
+    assert json_compatible({"a": (1, 2)}) == {"a": [1, 2]}

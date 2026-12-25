@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ..contracts import MemoryRecord
 from ..errors import PersistenceError
-from .consolidation import JsonMemoryStore
+from .consolidation import JsonMemoryStore, _memory_record_from_mapping
 from .sqlite_store import SQLiteMemoryStore
 
 
@@ -37,12 +37,7 @@ def migrate_json_memory(source: Path, destination: SQLiteMemoryStore) -> int:
             raise PersistenceError("legacy memory file is missing its records array")
         records: list[MemoryRecord] = []
         for item in raw_records:
-            if not isinstance(item, dict):
-                raise PersistenceError("legacy memory record is not an object")
-            tags = item.get("tags", ())
-            if not isinstance(tags, (list, tuple)):
-                raise PersistenceError("legacy memory tags are malformed")
-            records.append(MemoryRecord(**{**item, "tags": tuple(tags)}))
+            records.append(_memory_record_from_mapping(item))
         legacy._validate_limits(records)
         ids = [record.record_id for record in records]
         if len(ids) != len(set(ids)):
