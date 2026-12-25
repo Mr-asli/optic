@@ -702,3 +702,411 @@ def test_knowledge_store_list_rejects_unhashable_kind(tmp_path):
     store = ScientificKnowledgeStore(tmp_path / "unhashable-kind.sqlite3")
     with pytest.raises(ValueError, match="record kind"):
         store.list(kind=[])
+
+
+def test_metadata_recovery_rejects_conflicting_valid_history_atomically(tmp_path):
+    import hashlib
+    import json
+    import sqlite3
+    from contextlib import closing
+    from dataclasses import replace
+
+    from optic_core.errors import PersistenceError
+    from optic_core.knowledge.models import record_to_dict
+
+    path = tmp_path / "conflicting-metadata-recovery.sqlite3"
+
+    source = Source(
+        uri="https://example.org/recovery-conflict",
+        title="Current record",
+        source_type="article",
+    )
+    current_payload = json.dumps(
+        record_to_dict(source),
+        ensure_ascii=False,
+        allow_nan=False,
+        separators=(",", ":"),
+    )
+    current_digest = hashlib.sha256(
+        current_payload.encode("utf-8")
+    ).hexdigest()
+
+    divergent = replace(source, title="Different historical snapshot")
+    history_payload = json.dumps(
+        record_to_dict(divergent),
+        ensure_ascii=False,
+        allow_nan=False,
+        separators=(",", ":"),
+    )
+    history_digest = hashlib.sha256(
+        history_payload.encode("utf-8")
+    ).hexdigest()
+
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("""
+            CREATE TABLE knowledge_records (
+                record_id TEXT PRIMARY KEY,
+                kind TEXT,
+                version INTEGER,
+                created_at TEXT,
+                payload TEXT,
+                payload_digest TEXT
+            )
+        """)
+        db.execute("""
+            CREATE TABLE knowledge_record_versions (
+                record_id TEXT NOT NULL,
+                version INTEGER NOT NULL,
+                kind TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                payload_digest TEXT NOT NULL,
+                recorded_at TEXT NOT NULL,
+                PRIMARY KEY(record_id, version)
+            )
+        """)
+        db.execute(
+            "INSERT INTO knowledge_records VALUES(?,?,?,?,?,?)",
+            (
+                source.record_id, source.KIND, source.version,
+                source.created_at, current_payload, current_digest,
+            ),
+        )
+        db.execute(
+            "INSERT INTO knowledge_record_versions VALUES(?,?,?,?,?,?)",
+            (
+                source.record_id, source.version, source.KIND,
+                history_payload, history_digest, source.created_at,
+            ),
+        )
+
+    with pytest.raises(PersistenceError):
+        ScientificKnowledgeStore(path)
+
+    with closing(sqlite3.connect(path)) as db:
+        tables = {
+            row[0]
+            for row in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        assert "knowledge_meta" not in tables
+        assert "knowledge_links" not in tables
+
+        columns = {
+            row[1]
+            for row in db.execute(
+                "PRAGMA table_info(knowledge_record_versions)"
+            )
+        }
+        assert "recorded_by" not in columns
+        assert "change_reason" not in columns
+
+        current = db.execute(
+            "SELECT payload,payload_digest FROM knowledge_records WHERE record_id=?",
+            (source.record_id,),
+        ).fetchone()
+        history = db.execute(
+            "SELECT kind,payload,payload_digest FROM knowledge_record_versions "
+            "WHERE record_id=? AND version=?",
+            (source.record_id, source.version),
+        ).fetchone()
+
+        assert current == (current_payload, current_digest)
+        assert history == (source.KIND, history_payload, history_digest)
+
+def test_schema_v1_migration_rejects_conflicting_history_atomically(tmp_path):
+    import hashlib
+    import json
+    import sqlite3
+    from contextlib import closing
+    from dataclasses import replace
+
+    from optic_core.errors import PersistenceError
+    from optic_core.knowledge.models import record_to_dict
+
+    path = tmp_path / "schema-v1-conflict.sqlite3"
+    source = Source(
+        uri="https://example.org/schema-v1-conflict",
+        title="Current v1 record",
+        source_type="article",
+    )
+    current_payload = json.dumps(
+        record_to_dict(source), ensure_ascii=False,
+        allow_nan=False, separators=(",", ":"),
+    )
+    current_digest = hashlib.sha256(
+        current_payload.encode("utf-8")
+    ).hexdigest()
+
+    divergent = replace(source, title="Different v1 history")
+    history_payload = json.dumps(
+        record_to_dict(divergent), ensure_ascii=False,
+        allow_nan=False, separators=(",", ":"),
+    )
+    history_digest = hashlib.sha256(
+        history_payload.encode("utf-8")
+    ).hexdigest()
+
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute(
+            "CREATE TABLE knowledge_meta "
+            "(key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+        )
+        db.execute(
+            "INSERT INTO knowledge_meta VALUES('schema_version','1')"
+        )
+        db.execute(
+            "CREATE TABLE knowledge_records ("
+            "record_id TEXT PRIMARY KEY, kind TEXT NOT NULL, "
+            "version INTEGER NOT NULL, created_at TEXT NOT NULL, "
+            "payload TEXT NOT NULL, payload_digest TEXT NOT NULL)"
+        )
+        db.execute(
+            "CREATE TABLE knowledge_links ("
+            "source_id TEXT NOT NULL, target_id TEXT NOT NULL, "
+            "relation TEXT NOT NULL, "
+            "PRIMARY KEY(source_id,target_id,relation))"
+        )
+        db.execute(
+            "CREATE TABLE knowledge_record_versions ("
+            "record_id TEXT NOT NULL, version INTEGER NOT NULL, "
+            "kind TEXT NOT NULL, payload TEXT NOT NULL, "
+            "payload_digest TEXT NOT NULL, recorded_at TEXT NOT NULL, "
+            "PRIMARY KEY(record_id,version))"
+        )
+        db.execute(
+            "INSERT INTO knowledge_records VALUES(?,?,?,?,?,?)",
+            (
+                source.record_id, source.KIND, source.version,
+                source.created_at, current_payload, current_digest,
+            ),
+        )
+        db.execute(
+            "INSERT INTO knowledge_record_versions VALUES(?,?,?,?,?,?)",
+            (
+                source.record_id, source.version, source.KIND,
+                history_payload, history_digest, source.created_at,
+            ),
+        )
+
+    with pytest.raises(PersistenceError, match="conflicts with its version snapshot"):
+        ScientificKnowledgeStore(path)
+
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute(
+            "SELECT value FROM knowledge_meta WHERE key='schema_version'"
+        ).fetchone()[0] == "1"
+
+        columns = {
+            row[1] for row in db.execute(
+                "PRAGMA table_info(knowledge_record_versions)"
+            )
+        }
+        assert "recorded_by" not in columns
+        assert "change_reason" not in columns
+
+        assert db.execute(
+            "SELECT payload,payload_digest FROM knowledge_records "
+            "WHERE record_id=?",
+            (source.record_id,),
+        ).fetchone() == (current_payload, current_digest)
+
+        assert db.execute(
+            "SELECT payload,payload_digest FROM knowledge_record_versions "
+            "WHERE record_id=? AND version=?",
+            (source.record_id, source.version),
+        ).fetchone() == (history_payload, history_digest)
+
+
+def test_schema_v2_migration_rejects_conflicting_current_snapshot_atomically(tmp_path):
+    import hashlib
+    import json
+    import sqlite3
+    from contextlib import closing
+    from dataclasses import replace
+
+    from optic_core.errors import PersistenceError
+    from optic_core.knowledge.models import record_to_dict
+
+    path = tmp_path / "schema-v2-conflict.sqlite3"
+    source = Source(
+        uri="https://example.org/schema-v2-conflict",
+        title="Current v2 record",
+        source_type="article",
+    )
+    current_payload = json.dumps(
+        record_to_dict(source), ensure_ascii=False,
+        allow_nan=False, separators=(",", ":"),
+    )
+    current_digest = hashlib.sha256(
+        current_payload.encode("utf-8")
+    ).hexdigest()
+
+    divergent = replace(source, title="Different v2 history")
+    history_payload = json.dumps(
+        record_to_dict(divergent), ensure_ascii=False,
+        allow_nan=False, separators=(",", ":"),
+    )
+    history_digest = hashlib.sha256(
+        history_payload.encode("utf-8")
+    ).hexdigest()
+    recorded_at = "2026-01-02T03:04:05+00:00"
+
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute(
+            "CREATE TABLE knowledge_meta "
+            "(key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+        )
+        db.execute(
+            "INSERT INTO knowledge_meta VALUES('schema_version','2')"
+        )
+        db.execute(
+            "CREATE TABLE knowledge_records ("
+            "record_id TEXT PRIMARY KEY, kind TEXT NOT NULL, "
+            "version INTEGER NOT NULL, created_at TEXT NOT NULL, "
+            "payload TEXT NOT NULL, payload_digest TEXT NOT NULL)"
+        )
+        db.execute(
+            "CREATE TABLE knowledge_links ("
+            "source_id TEXT NOT NULL, target_id TEXT NOT NULL, "
+            "relation TEXT NOT NULL, "
+            "PRIMARY KEY(source_id,target_id,relation))"
+        )
+        db.execute(
+            "CREATE TABLE knowledge_record_versions ("
+            "record_id TEXT NOT NULL, version INTEGER NOT NULL, "
+            "kind TEXT NOT NULL, payload TEXT NOT NULL, "
+            "payload_digest TEXT NOT NULL, recorded_at TEXT NOT NULL, "
+            "PRIMARY KEY(record_id,version))"
+        )
+        db.execute(
+            "INSERT INTO knowledge_records VALUES(?,?,?,?,?,?)",
+            (
+                source.record_id, source.KIND, source.version,
+                source.created_at, current_payload, current_digest,
+            ),
+        )
+        db.execute(
+            "INSERT INTO knowledge_record_versions VALUES(?,?,?,?,?,?)",
+            (
+                source.record_id, source.version, source.KIND,
+                history_payload, history_digest, recorded_at,
+            ),
+        )
+
+    with pytest.raises(PersistenceError, match="conflicts with its version snapshot"):
+        ScientificKnowledgeStore(path)
+
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute(
+            "SELECT value FROM knowledge_meta WHERE key='schema_version'"
+        ).fetchone()[0] == "2"
+
+        columns = {
+            row[1] for row in db.execute(
+                "PRAGMA table_info(knowledge_record_versions)"
+            )
+        }
+        assert "recorded_by" not in columns
+        assert "change_reason" not in columns
+
+        assert db.execute(
+            "SELECT payload,payload_digest FROM knowledge_records "
+            "WHERE record_id=?",
+            (source.record_id,),
+        ).fetchone() == (current_payload, current_digest)
+
+        assert db.execute(
+            "SELECT payload,payload_digest,recorded_at "
+            "FROM knowledge_record_versions WHERE record_id=? AND version=?",
+            (source.record_id, source.version),
+        ).fetchone() == (
+            history_payload, history_digest, recorded_at,
+        )
+
+def test_schema_v2_migration_rejects_missing_current_snapshot_atomically(tmp_path):
+    import hashlib
+    import json
+    import sqlite3
+    from contextlib import closing
+
+    from optic_core.errors import PersistenceError
+    from optic_core.knowledge.models import record_to_dict
+
+    path = tmp_path / "schema-v2-missing-snapshot.sqlite3"
+    source = Source(
+        uri="https://example.org/schema-v2-missing",
+        title="Current record without history",
+        source_type="article",
+    )
+    current_payload = json.dumps(
+        record_to_dict(source), ensure_ascii=False,
+        allow_nan=False, separators=(",", ":"),
+    )
+    current_digest = hashlib.sha256(
+        current_payload.encode("utf-8")
+    ).hexdigest()
+
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute(
+            "CREATE TABLE knowledge_meta "
+            "(key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+        )
+        db.execute(
+            "INSERT INTO knowledge_meta VALUES('schema_version','2')"
+        )
+        db.execute(
+            "CREATE TABLE knowledge_records ("
+            "record_id TEXT PRIMARY KEY, kind TEXT NOT NULL, "
+            "version INTEGER NOT NULL, created_at TEXT NOT NULL, "
+            "payload TEXT NOT NULL, payload_digest TEXT NOT NULL)"
+        )
+        db.execute(
+            "CREATE TABLE knowledge_links ("
+            "source_id TEXT NOT NULL, target_id TEXT NOT NULL, "
+            "relation TEXT NOT NULL, "
+            "PRIMARY KEY(source_id,target_id,relation))"
+        )
+        db.execute(
+            "CREATE TABLE knowledge_record_versions ("
+            "record_id TEXT NOT NULL, version INTEGER NOT NULL, "
+            "kind TEXT NOT NULL, payload TEXT NOT NULL, "
+            "payload_digest TEXT NOT NULL, recorded_at TEXT NOT NULL, "
+            "PRIMARY KEY(record_id,version))"
+        )
+        db.execute(
+            "INSERT INTO knowledge_records VALUES(?,?,?,?,?,?)",
+            (
+                source.record_id, source.KIND, source.version,
+                source.created_at, current_payload, current_digest,
+            ),
+        )
+
+    with pytest.raises(
+        PersistenceError,
+        match="missing its version snapshot",
+    ):
+        ScientificKnowledgeStore(path)
+
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute(
+            "SELECT value FROM knowledge_meta WHERE key='schema_version'"
+        ).fetchone()[0] == "2"
+
+        columns = {
+            row[1] for row in db.execute(
+                "PRAGMA table_info(knowledge_record_versions)"
+            )
+        }
+        assert "recorded_by" not in columns
+        assert "change_reason" not in columns
+
+        assert db.execute(
+            "SELECT payload,payload_digest FROM knowledge_records "
+            "WHERE record_id=?",
+            (source.record_id,),
+        ).fetchone() == (current_payload, current_digest)
+
+        assert db.execute(
+            "SELECT COUNT(*) FROM knowledge_record_versions"
+        ).fetchone()[0] == 0

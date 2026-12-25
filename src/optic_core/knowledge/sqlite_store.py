@@ -45,6 +45,66 @@ class ScientificKnowledgeStore:
     SCHEMA_VERSION = 3
     MAX_RECORD_BYTES = 1_000_000
 
+    @staticmethod
+    def _ensure_current_version_snapshot(
+        db: sqlite3.Connection,
+        *,
+        record_id: str,
+        version: int,
+        kind: str,
+        payload: str,
+        payload_digest: str,
+        recorded_at: str,
+        recorded_by: str,
+        change_reason: str,
+    ) -> None:
+        """Insert a migration baseline or reject a conflicting snapshot."""
+        existing = db.execute(
+            "SELECT kind,payload,payload_digest "
+            "FROM knowledge_record_versions "
+            "WHERE record_id=? AND version=?",
+            (record_id, version),
+        ).fetchone()
+
+        if existing is None:
+            db.execute(
+                "INSERT INTO knowledge_record_versions "
+                "(record_id,version,kind,payload,payload_digest,"
+                "recorded_at,recorded_by,change_reason) "
+                "VALUES(?,?,?,?,?,?,?,?)",
+                (
+                    record_id,
+                    version,
+                    kind,
+                    payload,
+                    payload_digest,
+                    recorded_at,
+                    recorded_by,
+                    change_reason,
+                ),
+            )
+            return
+
+        existing_kind, existing_payload, existing_digest = existing
+
+        if (
+            existing_kind != kind
+            or existing_payload != payload
+            or existing_digest != payload_digest
+        ):
+            raise PersistenceError(
+                "current knowledge record conflicts with its version snapshot "
+                "during migration"
+            )
+
+        actual_digest = hashlib.sha256(
+            existing_payload.encode("utf-8")
+        ).hexdigest()
+        if actual_digest != existing_digest:
+            raise PersistenceError(
+                "current knowledge version snapshot failed digest validation"
+            )
+
     def __init__(self, path: Path, *, timeout: float = 5.0) -> None:
         if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout <= 60:
             raise ValueError("timeout must be greater than zero and at most 60 seconds")
@@ -105,12 +165,19 @@ class ScientificKnowledgeStore:
                     for record_id, kind, version, created_at, payload, digest in legacy_rows:
                         if hashlib.sha256(payload.encode("utf-8")).hexdigest() != digest:
                             raise PersistenceError("knowledge record payload failed digest validation during initialization")
-                        db.execute(
-                            "INSERT OR IGNORE INTO knowledge_record_versions"
-                            "(record_id,version,kind,payload,payload_digest,recorded_at,recorded_by,change_reason) "
-                            "VALUES(?,?,?,?,?,?,?,?)",
-                            (record_id, version, kind, payload, digest, migration_at,
-                             "migration:metadata-recovery", "Historical commit metadata unavailable; baseline preserved during schema migration."),
+                        self._ensure_current_version_snapshot(
+                            db,
+                            record_id=record_id,
+                            version=version,
+                            kind=kind,
+                            payload=payload,
+                            payload_digest=digest,
+                            recorded_at=migration_at,
+                            recorded_by="migration:metadata-recovery",
+                            change_reason=(
+                                "Historical commit metadata unavailable; "
+                                "baseline preserved during schema migration."
+                            ),
                         )
                     db.execute("INSERT INTO knowledge_meta(key,value) VALUES('schema_version',?)", (str(self.SCHEMA_VERSION),))
                 elif row[0] == "1":
@@ -123,12 +190,19 @@ class ScientificKnowledgeStore:
                     for record_id, kind, version, created_at, payload, digest in legacy_rows:
                         if hashlib.sha256(payload.encode("utf-8")).hexdigest() != digest:
                             raise PersistenceError("knowledge record payload failed digest validation during migration")
-                        db.execute(
-                            "INSERT OR IGNORE INTO knowledge_record_versions"
-                            "(record_id,version,kind,payload,payload_digest,recorded_at,recorded_by,change_reason) "
-                            "VALUES(?,?,?,?,?,?,?,?)",
-                            (record_id, version, kind, payload, digest, migration_at,
-                             "migration:schema-1-to-3", "Schema 1 retained only the current payload; historical commit time and actor were unavailable."),
+                        self._ensure_current_version_snapshot(
+                            db,
+                            record_id=record_id,
+                            version=version,
+                            kind=kind,
+                            payload=payload,
+                            payload_digest=digest,
+                            recorded_at=migration_at,
+                            recorded_by="migration:schema-1-to-3",
+                            change_reason=(
+                                "Schema 1 retained only the current payload; "
+                                "historical commit time and actor were unavailable."
+                            ),
                         )
                     db.execute("UPDATE knowledge_meta SET value=? WHERE key='schema_version'", (str(self.SCHEMA_VERSION),))
                 elif row[0] == "2":
@@ -150,6 +224,49 @@ class ScientificKnowledgeStore:
                             raise PersistenceError(
                                 "knowledge version payload failed digest validation during schema 2 migration"
                             )
+                    # Every current record must have a retained snapshot
+                    # for its exact version. Schema 2 already owns a version
+                    # history; silently accepting a missing current snapshot
+                    # would create an incomplete history in schema 3.
+                    missing_snapshots = db.execute(
+                        "SELECT r.record_id,r.version "
+                        "FROM knowledge_records AS r "
+                        "LEFT JOIN knowledge_record_versions AS v "
+                        "ON v.record_id=r.record_id AND v.version=r.version "
+                        "WHERE v.record_id IS NULL"
+                    ).fetchall()
+                    if missing_snapshots:
+                        record_id, version = missing_snapshots[0]
+                        raise PersistenceError(
+                            "current knowledge record is missing its version "
+                            f"snapshot during schema 2 migration: {record_id}@{version}"
+                        )
+
+                    # The retained current snapshot must agree with the
+                    # historical entry for the same record ID and version.
+                    matching_snapshots = db.execute(
+                        "SELECT r.record_id,r.version,r.kind,r.payload,"
+                        "r.payload_digest,v.kind,v.payload,v.payload_digest "
+                        "FROM knowledge_records AS r "
+                        "JOIN knowledge_record_versions AS v "
+                        "ON v.record_id=r.record_id AND v.version=r.version"
+                    ).fetchall()
+
+                    for (
+                        record_id, version, current_kind, current_payload,
+                        current_digest, history_kind, history_payload,
+                        history_digest,
+                    ) in matching_snapshots:
+                        if (
+                            current_kind != history_kind
+                            or current_payload != history_payload
+                            or current_digest != history_digest
+                        ):
+                            raise PersistenceError(
+                                "current knowledge record conflicts with its "
+                                "version snapshot during schema 2 migration"
+                            )
+
                     # Preserve timestamps and label missing audit context explicitly
                     # instead of backfilling guessed values.
                     db.execute(
